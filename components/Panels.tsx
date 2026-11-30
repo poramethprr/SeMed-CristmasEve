@@ -18,8 +18,7 @@ import {
 } from "@/lib/items";
 import type { DbDeco, DbTree, DbUser, DbWish } from "@/lib/types";
 
-export const glass =
-  "bg-slate-900/55 backdrop-blur-md border border-white/15 text-white shadow-xl";
+export const glass = "glass";
 
 // ---- Countdown badge ---------------------------------------------------
 export function CountdownBadge() {
@@ -91,7 +90,7 @@ export function NameModal({
           )}
           <button
             disabled={!name.trim()}
-            className="flex-1 rounded-xl bg-emerald-500 py-2.5 font-semibold hover:bg-emerald-400 disabled:opacity-40"
+            className="btn btn-feed flex-1 justify-center"
           >
             เริ่มเลย ✨
           </button>
@@ -417,7 +416,7 @@ export function WishesWall({
               setSeed(1 + Math.floor(Math.random() * 1e9));
               setOpenId(null);
             }}
-            className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-sm hover:bg-white/25"
+            className="pill bg-white/15"
           >
             <Shuffle size={14} /> สุ่มคำอธิษฐาน
           </button>
@@ -468,7 +467,7 @@ export function WishesWall({
               <button
                 onClick={() => cheer(open)}
                 disabled={cheered.has(open.id)}
-                className="flex items-center gap-1 rounded-full bg-rose-500 px-3 py-1 font-semibold hover:bg-rose-400 disabled:opacity-60"
+                className="btn btn-rose !px-4 !py-1.5 text-sm"
               >
                 Cheer ❤️ {open.cheers_count}
               </button>
@@ -515,7 +514,7 @@ export function WishesWall({
           <button
             onClick={submit}
             disabled={!msg.trim() || sending || !synced}
-            className="ml-auto rounded-xl bg-emerald-500 px-4 py-2 font-semibold hover:bg-emerald-400 disabled:opacity-40"
+            className="btn btn-feed ml-auto !py-2"
           >
             แขวนถุงเท้า 🧦
           </button>

@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { Sparkles } from "@react-three/drei";
+import { Billboard, Sparkles } from "@react-three/drei";
+import { makeSpriteTexture } from "@/lib/sprites";
 import * as THREE from "three";
 import type { DbDeco, Fx, LightMode } from "@/lib/types";
 
@@ -191,6 +192,7 @@ function FairyLights({ tiers, mode }: { tiers: number; mode: LightMode }) {
       } else {
         color.setHSL((t * 0.15 + i / BULBS) % 1, 0.9, 0.6);
       }
+      color.multiplyScalar(2.6);
       m.setColorAt(i, color);
     }
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -198,7 +200,7 @@ function FairyLights({ tiers, mode }: { tiers: number; mode: LightMode }) {
 
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, BULBS]}>
-      <sphereGeometry args={[0.045, 8, 6]} />
+      <sphereGeometry args={[0.05, 10, 8]} />
       <meshBasicMaterial toneMapped={false} />
     </instancedMesh>
   );
@@ -240,7 +242,8 @@ export function ChristmasTree({
 
   const tiers = growth >= 1 ? MAX_TIERS : Math.min(6, Math.max(3, 3 + Math.floor(growth * 4.99)));
   const topY = topYFor(tiers);
-  const scale = 0.3 + 0.7 * growth;
+  const scale = 0.45 + 0.55 * growth;
+  const halo = useMemo(() => makeSpriteTexture("glow"), []);
   const bigStar = useMemo(() => makeStarGeometry(0.42, 0.18, 0.12), []);
 
   useEffect(() => {
@@ -282,29 +285,40 @@ export function ChristmasTree({
   };
 
   return (
-    <group ref={group} scale={0.3}>
+    <group ref={group} scale={0.45}>
       {/* trunk */}
-      <mesh position={[0, 0.55, 0]}>
+      <mesh position={[0, 0.55, 0]} castShadow>
         <cylinderGeometry args={[0.22, 0.3, 1.1, 8]} />
         <meshStandardMaterial color="#6b4423" flatShading />
       </mesh>
 
       {/* foliage tiers */}
       {Array.from({ length: tiers }, (_, i) => (
+        <group key={i} rotation={[0, i * 0.5, 0]}>
         <mesh
-          key={i}
+          castShadow
+          receiveShadow
           position={[0, tierY(i) + TIER_H / 2, 0]}
           onClick={handleClick}
           onPointerOver={() => placing && (document.body.style.cursor = "crosshair")}
           onPointerOut={() => (document.body.style.cursor = "")}
         >
-          <coneGeometry args={[tierR(i), TIER_H, 10]} />
+          <coneGeometry args={[tierR(i), TIER_H, 12]} />
           <meshStandardMaterial
             color={TIER_COLORS[i % TIER_COLORS.length]}
             flatShading
             roughness={0.9}
           />
         </mesh>
+        {/* snow dusting */}
+        <mesh
+          position={[0, tierY(i) + TIER_H * 0.76, 0]}
+          raycast={() => null}
+        >
+          <coneGeometry args={[tierR(i) * 0.5 * 1.05, TIER_H * 0.5, 12]} />
+          <meshStandardMaterial color="#f4f9ff" flatShading roughness={1} />
+        </mesh>
+        </group>
       ))}
 
       <FairyLights tiers={tiers} mode={lightMode} />
@@ -327,12 +341,25 @@ export function ChristmasTree({
             <meshStandardMaterial
               color="#ffd23f"
               emissive="#ffb703"
-              emissiveIntensity={1.4}
+              emissiveIntensity={3.2}
               metalness={0.5}
               roughness={0.25}
             />
           </mesh>
-          <pointLight color="#ffd23f" intensity={6} distance={7} />
+          <pointLight color="#ffd23f" intensity={8} distance={8} />
+          <Billboard>
+            <mesh>
+              <planeGeometry args={[2.2, 2.2]} />
+              <meshBasicMaterial
+                map={halo}
+                color={[2, 1.5, 0.4]}
+                transparent
+                blending={THREE.AdditiveBlending}
+                depthWrite={false}
+                toneMapped={false}
+              />
+            </mesh>
+          </Billboard>
           <Sparkles count={25} scale={1.8} size={6} speed={0.6} color="#ffe27a" />
         </group>
       )}

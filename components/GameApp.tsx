@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import Scene from "./scene/Scene";
+import type { Quality } from "./scene/Effects";
 import DevPanel from "./DevPanel";
 import { CountdownBadge, Gallery, NameModal, Toasts, WishesWall, glass } from "./Panels";
 import { useUserSession } from "@/hooks/useUserSession";
@@ -93,6 +94,13 @@ export default function GameApp() {
   const [preset, setPreset] = useState<{ name: CameraPresetName; nonce: number }>({
     name: "overview",
     nonce: 0,
+  });
+  const [quality, setQuality] = useState<Quality>(() => {
+    // client-only component, so storage / navigator are available here
+    const saved = localStorage.getItem("xmas.quality");
+    if (saved === "high" || saved === "low") return saved;
+    const weak = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.hardwareConcurrency ?? 8) <= 4;
+    return weak ? "low" : "high";
   });
   const [shakeNonce, setShakeNonce] = useState(0);
   const [fx, setFx] = useState<Fx>({ kind: "water", nonce: 0 });
@@ -335,6 +343,7 @@ export default function GameApp() {
         preset={preset}
         shakeNonce={shakeNonce}
         fx={fx}
+        quality={quality}
         fullGrown={tab === "personal" || tree?.type === "personal"}
         placing={placing}
         selectedId={selectedId}
@@ -348,70 +357,68 @@ export default function GameApp() {
       />
 
       {/* ---- top bar ---- */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 p-3">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-3 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className={`${glass} pointer-events-auto flex items-center gap-3 rounded-full px-4 py-2`}>
-            <span className="font-bold">🎄 Christmas Event</span>
-            <span className="hidden sm:inline">
-              <CountdownBadge />
-            </span>
+          <div className="glass pointer-events-auto flex items-center gap-3 rounded-full py-2 pl-2.5 pr-5">
+            <span className="logo-orb">🎄</span>
+            <div className="leading-tight">
+              <div className="title-gradient text-lg font-extrabold tracking-wide">Christmas Event</div>
+              <div className="hidden text-xs text-white/80 sm:block">
+                <CountdownBadge />
+              </div>
+            </div>
           </div>
           <button
             onClick={() => setNameOpen(true)}
-            className={`${glass} pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 hover:bg-slate-800/70`}
+            className="glass pill pointer-events-auto !py-1.5 !pl-1.5 !pr-4"
           >
-            <span className="max-w-[10rem] truncate">{displayName ?? "ตั้งชื่อ"}</span>
-            <Pencil size={14} />
+            <span className="avatar">{(displayName ?? "?").slice(0, 1).toUpperCase()}</span>
+            <span className="max-w-40 truncate">{displayName ?? "ตั้งชื่อ"}</span>
+            <Pencil size={14} className="opacity-70" />
           </button>
         </div>
-        <nav className="pointer-events-auto flex gap-1 self-start overflow-x-auto">
+
+        <nav className="glass pointer-events-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full p-1">
           {TABS.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => goTab(t.id)}
-              className={`${glass} whitespace-nowrap rounded-full px-4 py-1.5 text-sm ${
-                tab === t.id ? "!bg-emerald-600 !border-emerald-300" : "hover:bg-slate-800/70"
-              }`}
-            >
+            <button key={t.id} onClick={() => goTab(t.id)} data-active={tab === t.id} className="tab">
               {t.label}
             </button>
           ))}
         </nav>
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 text-sm">
-          <span className={`${glass} rounded-full px-3 py-1 font-semibold`}>{treeTitle}</span>
+
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <span className="glass chip font-bold">{treeTitle}</span>
           {tree?.type === "community" && (
-            <span className={`${glass} rounded-full px-3 py-1`}>
-              💧 {tree.water_count} · 🌱 {tree.fertilizer_count}
-            </span>
+            <>
+              <span className="glass chip">💧 <b className="tabular-nums">{tree.water_count}</b></span>
+              <span className="glass chip">🌱 <b className="tabular-nums">{tree.fertilizer_count}</b></span>
+            </>
           )}
           {tree?.type === "personal" && (
             <button
               onClick={toggleVote}
               disabled={tree.owner_id === userId}
               title={tree.owner_id === userId ? "โหวตต้นไม้ตัวเองไม่ได้" : undefined}
-              className={`flex items-center gap-1 rounded-full px-3 py-1 font-semibold disabled:cursor-default ${
-                votedTrees[tree.id] ? "bg-rose-500" : "bg-white/20 hover:bg-white/30"
-              }`}
+              className={`btn !px-4 !py-1.5 text-sm ${votedTrees[tree.id] ? "btn-rose" : "btn-gold"} disabled:!opacity-100 disabled:!filter-none disabled:cursor-default`}
             >
-              ❤️ {tree.owner_id === userId ? "คะแนนโหวต" : votedTrees[tree.id] ? "โหวตแล้ว" : "โหวตต้นไม้นี้"} · {tree.votes_count}
+              ❤️ {tree.owner_id === userId ? "คะแนนโหวต" : votedTrees[tree.id] ? "โหวตแล้ว" : "โหวตต้นไม้นี้"}
+              <b className="tabular-nums">· {tree.votes_count}</b>
             </button>
           )}
           {phase === "CHRISTMAS_DAY" && (
-            <span className="rounded-full bg-amber-400 px-3 py-1 font-bold text-slate-900">
-              ⭐ Merry Christmas! ต้นไม้โตเต็มที่แล้ว
-            </span>
+            <span className="merry chip font-extrabold">⭐ Merry Christmas! ต้นไม้โตเต็มที่แล้ว</span>
           )}
           {tab === "personal" && !personalId && (
-            <span className="text-white/70">กำลังเตรียมต้นไม้ของคุณ...</span>
+            <span className="chip text-white/80">กำลังเตรียมต้นไม้ของคุณ...</span>
           )}
           {viewing && (
-            <button onClick={() => setViewing(null)} className="rounded-full bg-amber-400 px-3 py-1 font-semibold text-slate-900">
+            <button onClick={() => setViewing(null)} className="btn btn-gold !px-4 !py-1.5 text-sm">
               กลับต้นไม้รวม ✕
             </button>
           )}
         </div>
-        <div className="sm:hidden pointer-events-auto">
-          <span className={`${glass} inline-block rounded-full px-3 py-1`}>
+        <div className="pointer-events-auto sm:hidden">
+          <span className="glass chip">
             <CountdownBadge />
           </span>
         </div>
@@ -482,102 +489,116 @@ export default function GameApp() {
       )}
 
       {/* ---- bottom controls ---- */}
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3">
+      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-3 sm:p-4">
         {canEdit && (
-          <div className={`${glass} pointer-events-auto flex max-w-full items-center gap-3 overflow-x-auto rounded-2xl px-3 py-2`}>
-            <div className="flex gap-1">
+          <div className="glass rise-in pointer-events-auto flex max-w-full items-center gap-3 overflow-x-auto rounded-3xl px-3 pb-2 pt-3">
+            <div className="flex gap-1.5">
               {ORNAMENTS.map((o) => (
                 <button
                   key={o.type}
                   title={o.label}
+                  data-active={tool?.type === o.type}
                   onClick={() =>
                     setTool((t) => (t?.type === o.type ? null : { type: o.type, color: t?.color ?? ORNAMENT_COLORS[0] }))
                   }
-                  className={`grid h-11 w-11 place-items-center rounded-xl text-2xl transition ${
-                    tool?.type === o.type ? "bg-amber-400/90 scale-110" : "bg-white/10 hover:bg-white/20"
-                  }`}
+                  className="dock-item"
                 >
-                  {o.emoji}
+                  <span className="dock-emoji">{o.emoji}</span>
+                  {o.label}
                 </button>
               ))}
             </div>
-            <div className="flex gap-1">
-              {ORNAMENT_COLORS.map((c) => (
-                <button
-                  key={c}
-                  aria-label={`สี ${c}`}
-                  onClick={() => setTool((t) => ({ type: t?.type ?? "bauble", color: c }))}
-                  className={`h-6 w-6 rounded-full border-2 ${tool?.color === c ? "border-white scale-110" : "border-white/30"}`}
-                  style={{ background: c }}
-                />
-              ))}
+            <div className="hidden h-10 w-px bg-white/20 sm:block" />
+            <div className="flex flex-col items-start gap-1">
+              <div className="flex gap-1.5">
+                {ORNAMENT_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    aria-label={`สี ${c}`}
+                    data-active={tool?.color === c}
+                    onClick={() => setTool((t) => ({ type: t?.type ?? "bauble", color: c }))}
+                    className="swatch"
+                    style={{ background: c }}
+                  />
+                ))}
+              </div>
+              <span className="whitespace-nowrap text-xs text-white/75">
+                {tool ? "👆 แตะที่ต้นไม้เพื่อแขวน" : "เลือกของประดับ แล้วแตะที่ต้นไม้"}
+              </span>
             </div>
-            <span className="whitespace-nowrap text-xs text-white/70">
-              {tool ? "แตะที่ต้นไม้เพื่อแขวน" : "เลือกของประดับ"}
-            </span>
           </div>
         )}
 
-        <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2">
+        <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2.5">
           {showCare && (
-          <>
-          <button
-            onClick={() => care("water")}
-            disabled={!canEdit || busy}
-            title={!canCare ? PRE_EVENT_WATER_HINT : undefined}
-            className="flex items-center gap-1.5 rounded-full bg-sky-500 px-4 py-2 font-semibold shadow-lg hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Droplets size={16} /> รดน้ำ
-          </button>
-          <button
-            onClick={() => care("fertilize")}
-            disabled={!canEdit || busy}
-            title={!canCare ? PRE_EVENT_WATER_HINT : undefined}
-            className="flex items-center gap-1.5 rounded-full bg-lime-600 px-4 py-2 font-semibold shadow-lg hover:bg-lime-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Sprout size={16} /> ใส่ปุ๋ย
-          </button>
-          </>
+            <>
+              <button
+                onClick={() => care("water")}
+                disabled={!canEdit || busy}
+                title={!canCare ? PRE_EVENT_WATER_HINT : undefined}
+                className="btn btn-water"
+              >
+                <Droplets size={18} /> รดน้ำ
+              </button>
+              <button
+                onClick={() => care("fertilize")}
+                disabled={!canEdit || busy}
+                title={!canCare ? PRE_EVENT_WATER_HINT : undefined}
+                className="btn btn-feed"
+              >
+                <Sprout size={18} /> ใส่ปุ๋ย
+              </button>
+            </>
           )}
-          <button
-            onClick={() => setShakeNonce((n) => n + 1)}
-            className={`${glass} flex items-center gap-1.5 rounded-full px-4 py-2 hover:bg-slate-800/70`}
-          >
-            <Waves size={16} /> เขย่าต้นไม้
+          <button onClick={() => setShakeNonce((n) => n + 1)} className="btn btn-shake">
+            <Waves size={18} /> เขย่าต้นไม้
           </button>
+        </div>
+
+        <div className="glass pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-3xl p-1.5 sm:rounded-full">
           <button
             onClick={() => setLightMode((m) => LIGHT_CYCLE[(LIGHT_CYCLE.indexOf(m) + 1) % LIGHT_CYCLE.length])}
-            className={`${glass} flex items-center gap-1.5 rounded-full px-4 py-2 hover:bg-slate-800/70`}
+            data-active={lightMode !== "off"}
+            className="pill"
           >
-            <Lightbulb size={16} /> {LIGHT_LABEL[lightMode]}
+            <Lightbulb size={15} /> {LIGHT_LABEL[lightMode]}
           </button>
-          <div className={`${glass} flex rounded-full p-1`}>
-            {ATMOS.map((a) => (
-              <button
-                key={a.id}
-                onClick={() => setAtmosphere(a.id)}
-                className={`rounded-full px-3 py-1 text-sm ${atmosphere === a.id ? "bg-white text-slate-900" : ""}`}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-          <div className={`${glass} flex items-center gap-1 rounded-full p-1 pl-3`}>
-            <Camera size={14} />
-            {PRESET_BTNS.map((b) => (
-              <button
-                key={b.id}
-                onClick={() => setPreset((p) => ({ name: b.id, nonce: p.nonce + 1 }))}
-                className="rounded-full px-2.5 py-1 text-sm hover:bg-white/20"
-              >
-                {b.label}
-              </button>
-            ))}
-          </div>
+          <span className="hidden h-5 w-px bg-white/20 sm:block" />
+          {ATMOS.map((a) => (
+            <button key={a.id} onClick={() => setAtmosphere(a.id)} data-active={atmosphere === a.id} className="pill">
+              {a.label}
+            </button>
+          ))}
+          <span className="hidden h-5 w-px bg-white/20 sm:block" />
+          <Camera size={15} className="ml-1 opacity-70" />
+          {PRESET_BTNS.map((b) => (
+            <button
+              key={b.id}
+              onClick={() => setPreset((p) => ({ name: b.id, nonce: p.nonce + 1 }))}
+              className="pill !px-2.5"
+            >
+              {b.label}
+            </button>
+          ))}
+          <span className="hidden h-5 w-px bg-white/20 sm:block" />
+          <button
+            onClick={() =>
+              setQuality((q) => {
+                const n = q === "high" ? "low" : "high";
+                localStorage.setItem("xmas.quality", n);
+                return n;
+              })
+            }
+            title="สลับคุณภาพกราฟิก (เครื่องช้าให้เลือกประหยัด)"
+            className="pill"
+          >
+            ✨ {quality === "high" ? "กราฟิกสูง" : "กราฟิกประหยัด"}
+          </button>
         </div>
+
         {showCare && !canCare && (
-          <p className="pointer-events-none rounded-full bg-black/40 px-3 py-1 text-xs text-white/90">
-            {PRE_EVENT_WATER_HINT} — ตอนนี้แต่งต้นไม้และเขียนคำอธิษฐานได้เลย!
+          <p className="glass pointer-events-none rounded-full px-4 py-1.5 text-xs">
+            🔒 {PRE_EVENT_WATER_HINT} — ตอนนี้แต่งต้นไม้และเขียนคำอธิษฐานได้เลย!
           </p>
         )}
       </footer>

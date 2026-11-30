@@ -5,7 +5,10 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { ChristmasTree } from "./Tree";
-import { AtmosphereRig, Falling, Ground, SceneProps } from "./World";
+import { Falling, Ground, SceneProps } from "./World";
+import { AtmosphereRig, Fireworks, GroundSparkles, Lanterns, type Quality } from "./Effects";
+import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import { getGrowth, type EventPhase } from "@/lib/eventTime";
 import type {
   Atmosphere,
@@ -17,8 +20,8 @@ import type {
 } from "@/lib/types";
 
 const PRESETS: Record<CameraPresetName, { pos: [number, number, number]; look: [number, number, number] }> = {
-  overview: { pos: [0, 5.5, 13], look: [0, 2.6, 0] },
-  reset: { pos: [0, 5.5, 13], look: [0, 2.6, 0] },
+  overview: { pos: [0, 5, 14], look: [0, 2.1, 0] },
+  reset: { pos: [0, 5, 14], look: [0, 2.1, 0] },
   tree: { pos: [0, 3.6, 6], look: [0, 3, 0] },
   wishes: { pos: [-6.5, 2.4, 8.5], look: [-6.5, 1.5, 2.5] },
 };
@@ -70,6 +73,7 @@ export interface SceneProps {
   fx: Fx;
   /** personal trees are always full-grown (no watering) */
   fullGrown: boolean;
+  quality: Quality;
   placing: boolean;
   selectedId: string | null;
   onTreeClick: (p: [number, number, number]) => void;
@@ -87,12 +91,17 @@ export default function Scene(props: SceneProps) {
   return (
     <Canvas
       camera={{ position: PRESETS.overview.pos, fov: 50, near: 0.1, far: 200 }}
-      dpr={[1, 2]}
+      shadows={props.quality === "high"}
+      dpr={props.quality === "high" ? [1, 2] : 1}
+      gl={{ powerPreference: "high-performance" }}
       onPointerMissed={() => props.onSelectDeco(null)}
     >
-      <AtmosphereRig mode={props.atmosphere} />
+      <AtmosphereRig mode={props.atmosphere} quality={props.quality} />
       <Ground />
-      <Falling count={christmas ? 1100 : 650} size={0.09} speed={christmas ? 1.1 : 0.8} />
+      <Lanterns night={props.atmosphere !== "day"} />
+      {props.quality === "high" && <GroundSparkles />}
+      {christmas && props.atmosphere !== "day" && <Fireworks />}
+      <Falling count={(christmas ? 1100 : 650) * (props.quality === "high" ? 1 : 0.5)} size={0.09} speed={christmas ? 1.1 : 0.8} />
       {christmas && <Falling count={160} size={0.16} speed={1.4} colored />}
       <ChristmasTree
         growth={christmas || props.fullGrown ? 1 : growth}
@@ -108,6 +117,19 @@ export default function Scene(props: SceneProps) {
       />
       <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} />
       <CameraRig preset={props.preset} />
+      {props.quality === "high" && (
+        <EffectComposer multisampling={4}>
+          <Bloom
+            intensity={props.atmosphere === "day" ? 0.3 : 1.15}
+            luminanceThreshold={props.atmosphere === "day" ? 1.05 : 0.85}
+            luminanceSmoothing={0.3}
+            mipmapBlur
+            radius={0.75}
+          />
+          <Vignette offset={0.28} darkness={0.65} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        </EffectComposer>
+      )}
     </Canvas>
   );
 }

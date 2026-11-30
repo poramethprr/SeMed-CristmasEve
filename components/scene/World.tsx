@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Sparkles, Stars } from "@react-three/drei";
+import { Sparkles } from "@react-three/drei";
 import * as THREE from "three";
-import type { Atmosphere } from "@/lib/types";
+import { makeSpriteTexture } from "@/lib/sprites";
 import { PROP_MESSAGES } from "@/lib/items";
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -20,7 +20,7 @@ export function Ground() {
     <group>
       <mesh position={[0, -0.2, 0]} receiveShadow>
         <cylinderGeometry args={[16, 16, 0.4, 28]} />
-        <meshStandardMaterial color="#f2f7ff" flatShading roughness={1} />
+        <meshStandardMaterial color="#dbe6f5" flatShading roughness={1} />
       </mesh>
       {[[2.5, 0.0, -2, 1.4], [-3, 0, -3, 1.8], [5, 0, 3, 1.1], [-5, 0, 4, 1.3]].map(
         ([x, , z, s], i) => (
@@ -65,6 +65,7 @@ export function Falling({
   colored?: boolean;
 }) {
   const geo = useRef<THREE.BufferGeometry>(null);
+  const sprite = useMemo(() => (colored ? null : makeSpriteTexture("snow")), [colored]);
   const positions = useMemo(() => new Float32Array(count * 3), [count]);
   const colors = useMemo(() => new Float32Array(count * 3), [count]);
   const phase = useMemo(() => new Float32Array(count), [count]);
@@ -113,77 +114,16 @@ export function Falling({
         {colored && <bufferAttribute attach="attributes-color" args={[colors, 3]} />}
       </bufferGeometry>
       <pointsMaterial
-        size={size}
+        size={sprite ? size * 2.2 : size}
+        map={sprite ?? undefined}
         sizeAttenuation
-        color={colored ? "#ffffff" : "#ffffff"}
+        color="#ffffff"
         vertexColors={colored}
         transparent
         opacity={0.9}
         depthWrite={false}
       />
     </points>
-  );
-}
-
-// ---- Atmosphere (sky, fog, lights) ------------------------------------
-function Aurora() {
-  const refs = useRef<(THREE.Mesh | null)[]>([]);
-  const cols = ["#3dffb0", "#7a5cff", "#35d6ff"];
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    refs.current.forEach((m, i) => {
-      if (!m) return;
-      m.position.x = Math.sin(t * 0.15 + i) * 4;
-      m.scale.y = 1 + Math.sin(t * 0.6 + i * 2) * 0.25;
-      (m.material as THREE.MeshBasicMaterial).opacity = 0.22 + Math.sin(t * 0.8 + i) * 0.08;
-    });
-  });
-  return (
-    <group position={[0, 11, -22]}>
-      {cols.map((c, i) => (
-        <mesh
-          key={i}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          position={[0, i * 1.8, i * -1.5]}
-        >
-          <planeGeometry args={[46, 7, 1, 1]} />
-          <meshBasicMaterial
-            color={c}
-            transparent
-            opacity={0.25}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            fog={false}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-export function AtmosphereRig({ mode }: { mode: Atmosphere }) {
-  const cfg = {
-    day: { bg: "#bfe3ff", fog: 26, amb: 1.0, ambC: "#ffffff", dir: 1.6, dirC: "#fff1d6" },
-    night: { bg: "#150f2e", fog: 22, amb: 0.45, ambC: "#8a8fe8", dir: 0.5, dirC: "#9bb0ff" },
-    aurora: { bg: "#040b1f", fog: 30, amb: 0.4, ambC: "#6fe0d0", dir: 0.45, dirC: "#a9c4ff" },
-  }[mode];
-  return (
-    <>
-      <color attach="background" args={[cfg.bg]} />
-      <fog attach="fog" args={[cfg.bg, 12, cfg.fog + 12]} />
-      <ambientLight intensity={cfg.amb} color={cfg.ambC} />
-      <directionalLight position={[6, 12, 8]} intensity={cfg.dir} color={cfg.dirC} />
-      {mode !== "day" && (
-        <>
-          <Stars radius={70} depth={30} count={1800} factor={4} fade speed={1} />
-          <pointLight position={[0, 3, 3]} intensity={28} color="#ffb36b" distance={9} />
-        </>
-      )}
-      {mode === "aurora" && <Aurora />}
-    </>
   );
 }
 
@@ -330,7 +270,7 @@ function Campfire() {
           position={[0, Number(h) / 2 + 0.1, 0]}
         >
           <coneGeometry args={[Number(r), Number(h), 7]} />
-          <meshBasicMaterial color={String(c)} toneMapped={false} />
+          <meshBasicMaterial color={new THREE.Color(String(c)).multiplyScalar(3)} toneMapped={false} />
         </mesh>
       ))}
       <pointLight ref={light} position={[0, 0.7, 0]} color="#ff9a3c" intensity={9} distance={7} />
