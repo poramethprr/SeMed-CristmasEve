@@ -5,10 +5,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
 export async function POST(req: Request) {
-  const expected = process.env.ADMIN_PASSWORD;
-  if (!expected) {
-    return Response.json({ ok: false, error: "not-configured" }, { status: 503 });
-  }
+  // Default password is built in; ADMIN_PASSWORD (if set) overrides it.
+  // This code only runs on the server, so it is never sent to the browser.
+  const expected = process.env.ADMIN_PASSWORD || "SemedAdmin";
   let password = "";
   try {
     password = String((await req.json()).password ?? "");
