@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { makeSpriteTexture } from "@/lib/sprites";
+import { makeStockingShape } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
 import { Elf, Reindeer } from "./Characters";
 import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
@@ -212,39 +213,95 @@ function Campfire() {
   );
 }
 
+function BootStocking({ x, color, patch }: { x: number; color: string; patch: string }) {
+  const geo = useMemo(
+    () =>
+      new THREE.ExtrudeGeometry(makeStockingShape(), {
+        depth: 0.16,
+        bevelEnabled: true,
+        bevelThickness: 0.05,
+        bevelSize: 0.04,
+        bevelSegments: 4,
+        curveSegments: 18,
+      }),
+    [],
+  );
+  const sway = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (sway.current) sway.current.rotation.z = Math.sin(clock.elapsedTime * 1.3 + x * 3) * 0.045;
+  });
+  const fur = "#fbfbf6";
+  return (
+    <group ref={sway} position={[x, 2.12, 0.18]}>
+      <group scale={0.62}>
+        {/* hook */}
+        <mesh position={[-0.1, 0.1, 0.08]} rotation={[0, 0, 0]}>
+          <torusGeometry args={[0.09, 0.016, 6, 14]} />
+          <meshStandardMaterial color="#e9b824" metalness={0.8} roughness={0.3} />
+        </mesh>
+        {/* knitted body */}
+        <mesh geometry={geo} position={[0, 0, -0.08]} castShadow>
+          <meshStandardMaterial color={color} roughness={0.95} />
+        </mesh>
+        {/* heel + toe patches */}
+        <mesh position={[-0.17, -1.03, 0.11]} scale={[1, 1.2, 0.3]}>
+          <sphereGeometry args={[0.1, 14, 10]} />
+          <meshStandardMaterial color={patch} roughness={0.95} />
+        </mesh>
+        <mesh position={[0.43, -1.1, 0.11]} scale={[1.2, 1, 0.3]}>
+          <sphereGeometry args={[0.12, 14, 10]} />
+          <meshStandardMaterial color={patch} roughness={0.95} />
+        </mesh>
+        {/* stripe rings */}
+        {[-0.45, -0.62, -0.79].map((y) => (
+          <mesh key={y} position={[0, y, 0.09]}>
+            <boxGeometry args={[0.49, 0.045, 0.02]} />
+            <meshStandardMaterial color={patch} roughness={0.95} />
+          </mesh>
+        ))}
+        {/* fluffy fur cuff */}
+        <mesh position={[0, 0.0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <capsuleGeometry args={[0.13, 0.5, 6, 16]} />
+          <meshStandardMaterial color={fur} roughness={1} />
+        </mesh>
+        {[-0.2, -0.07, 0.07, 0.2].map((cx, i) => (
+          <mesh key={i} position={[cx, -0.09, 0.1 + (i % 2) * 0.02]}>
+            <sphereGeometry args={[0.075, 10, 8]} />
+            <meshStandardMaterial color={fur} roughness={1} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
 function Mantel() {
   return (
     <group>
       {[-1.2, 1.2].map((x) => (
-        <mesh key={x} position={[x, 1.1, 0]}>
+        <mesh key={x} position={[x, 1.1, 0]} castShadow>
           <boxGeometry args={[0.16, 2.2, 0.16]} />
           <meshStandardMaterial color="#7a4b25" flatShading />
         </mesh>
       ))}
-      <mesh position={[0, 2.2, 0]}>
+      <mesh position={[0, 2.2, 0]} castShadow>
         <boxGeometry args={[2.8, 0.16, 0.24]} />
         <meshStandardMaterial color="#8a5630" flatShading />
       </mesh>
-      {[
-        [-0.7, "#d62828"],
-        [0, "#2a9d8f"],
-        [0.7, "#3a86ff"],
-      ].map(([x, c]) => (
-        <group key={String(x)} position={[Number(x), 2.1, 0.05]}>
-          <mesh position={[0, -0.3, 0]}>
-            <boxGeometry args={[0.26, 0.6, 0.12]} />
-            <meshStandardMaterial color={String(c)} flatShading />
-          </mesh>
-          <mesh position={[0.1, -0.62, 0]}>
-            <boxGeometry args={[0.4, 0.2, 0.12]} />
-            <meshStandardMaterial color={String(c)} flatShading />
-          </mesh>
-          <mesh position={[0, -0.02, 0]}>
-            <boxGeometry args={[0.32, 0.12, 0.16]} />
-            <meshStandardMaterial color="#ffffff" />
-          </mesh>
-        </group>
+      {/* evergreen garland along the beam */}
+      <mesh position={[0, 2.31, 0.02]} rotation={[0, 0, Math.PI / 2]}>
+        <capsuleGeometry args={[0.07, 2.5, 4, 10]} />
+        <meshStandardMaterial color="#1f7a4d" roughness={1} />
+      </mesh>
+      {[-1, -0.5, 0, 0.5, 1].map((x, i) => (
+        <mesh key={x} position={[x, 2.36, 0.08]}>
+          <sphereGeometry args={[0.04, 8, 6]} />
+          <meshBasicMaterial color={new THREE.Color(["#ff4d4d", "#ffd84d", "#4dd2ff", "#7dff6b", "#ff7ee0"][i]).multiplyScalar(3)} toneMapped={false} />
+        </mesh>
       ))}
+      <BootStocking x={-0.8} color="#c1121f" patch="#f5f5f4" />
+      <BootStocking x={0} color="#15803d" patch="#fde047" />
+      <BootStocking x={0.8} color="#1d4ed8" patch="#f5f5f4" />
     </group>
   );
 }

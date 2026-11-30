@@ -1,0 +1,125 @@
+import * as THREE from "three";
+
+/** small deterministic PRNG so geometry/textures are pure & repeatable */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function canvasTex(size: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  draw(c.getContext("2d")!);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** grey needle detail; tinted green by vertex colours */
+export function makeNeedleTexture(): THREE.CanvasTexture {
+  return canvasTex(256, (ctx) => {
+    const r = rng(11);
+    ctx.fillStyle = "#b8b8b8";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4200; i++) {
+      const x = r() * 256;
+      const y = r() * 256;
+      const len = 9 + r() * 16;
+      const ang = Math.PI / 2 + (r() - 0.5) * 1.1;
+      const light = r() > 0.45;
+      ctx.strokeStyle = light ? `rgba(255,255,255,${0.14 + r() * 0.3})` : `rgba(0,0,0,${0.1 + r() * 0.22})`;
+      ctx.lineWidth = 0.9 + r() * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+  });
+}
+
+export function makeBarkTexture(): THREE.CanvasTexture {
+  return canvasTex(128, (ctx) => {
+    const r = rng(23);
+    ctx.fillStyle = "#6b4423";
+    ctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 380; i++) {
+      const x = r() * 128;
+      const y = r() * 128;
+      ctx.strokeStyle = r() > 0.5 ? `rgba(30,15,5,${0.25 + r() * 0.3})` : `rgba(160,110,60,${0.15 + r() * 0.2})`;
+      ctx.lineWidth = 1 + r() * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (r() - 0.5) * 4, y + 12 + r() * 26);
+      ctx.stroke();
+    }
+  });
+}
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * One drooping tier of fir boughs: a cone whose skirt is scalloped into lobes
+ * (the branch tips), with tips hanging lower, and snow dusted on shoulders/tips
+ * via vertex colours.
+ */
+export function makeBoughGeometry(radius: number, height: number, seed: number, lobes: number): THREE.BufferGeometry {
+  const g = new THREE.ConeGeometry(radius, height, 72, 10, false);
+  const pos = g.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  const white = new THREE.Color(0.94, 0.97, 1);
+  const r = rng(Math.floor(seed * 1000) + 5);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const t = (y + height / 2) / height; // 0 skirt … 1 top
+    const th = Math.atan2(z, x);
+    const lobe = 0.5 + 0.5 * Math.cos(lobes * th + seed);
+    const lobe2 = 0.5 + 0.5 * Math.cos(lobes * 2.7 * th + seed * 2.1);
+    const bottom = Math.pow(1 - t, 1.35);
+    const jitter = r() - 0.5;
+    const s = 1 + bottom * (0.22 * lobe + 0.09 * lobe2) + jitter * 0.03 * bottom;
+    pos.setX(i, x * s);
+    pos.setZ(i, z * s);
+    pos.setY(i, y - bottom * lobe * height * 0.16 + jitter * 0.02);
+
+    const hue = 0.36 + 0.035 * lobe2 - 0.02 * (1 - t);
+    c.setHSL(hue + 0.01, 0.66, 0.24 + 0.12 * lobe * (1 - t) + 0.05 * t + 0.03 * jitter);
+    const snow = Math.min(1, (smooth(0.6, 1, lobe) * (1 - t) * 0.55 + smooth(0.62, 1, t) * 0.6) * (0.65 + 0.7 * r()));
+    c.lerp(white, snow);
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Boot silhouette used by the 3D mantel stockings (matches the 2D art). */
+export function makeStockingShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  // art box is 120x168 with y down; convert to y up and centre on the leg
+  const P = (x: number, y: number): [number, number] => [(x - 58) / 100, -(y - 30) / 100];
+  s.moveTo(...P(34, 30));
+  s.lineTo(...P(82, 30));
+  s.lineTo(...P(82, 98));
+  s.bezierCurveTo(...P(82, 106), ...P(86, 111), ...P(92, 115));
+  s.bezierCurveTo(...P(104, 122), ...P(113, 129), ...P(112, 140));
+  s.bezierCurveTo(...P(111, 152), ...P(98, 157), ...P(84, 154));
+  s.lineTo(...P(48, 148));
+  s.bezierCurveTo(...P(38, 146), ...P(32, 138), ...P(34, 126));
+  s.closePath();
+  return s;
+}

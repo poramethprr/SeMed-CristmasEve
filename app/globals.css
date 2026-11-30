@@ -422,3 +422,45 @@ canvas {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Stocking studio                                                     */
+/* ------------------------------------------------------------------ */
+.studio-stage {
+  background:
+    radial-gradient(60% 50% at 50% 38%, rgba(255, 190, 90, 0.34), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 46px),
+    linear-gradient(180deg, #3a1f12, #2a140b);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.5);
+}
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  border-radius: 0.9rem;
+  padding: 0.35rem 0.2rem;
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid transparent;
+  transition: transform 0.15s, background 0.15s, border-color 0.15s;
+}
+.thumb:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-2px);
+}
+.thumb[data-active="true"] {
+  border-color: #fde047;
+  background: rgba(253, 224, 71, 0.16);
+  box-shadow: 0 0 14px rgba(253, 224, 71, 0.35);
+}
+.polaroid {
+  background: #fff;
+  padding: 6px 6px 18px;
+  border-radius: 3px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+  transform: rotate(-2.5deg);
+}

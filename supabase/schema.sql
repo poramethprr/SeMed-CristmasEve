@@ -40,7 +40,7 @@ create table if not exists public.decorations (
   id           uuid primary key default gen_random_uuid(),
   tree_id      uuid not null references public.trees(id) on delete cascade,
   user_id      uuid not null references public.users(id) on delete cascade,
-  item_type    text not null check (item_type in ('bauble','candy_cane','star','gift','bell')),
+  item_type    text not null,
   color        text not null default '#ff3b3b',
   pos_x        double precision not null,
   pos_y        double precision not null,
@@ -49,6 +49,12 @@ create table if not exists public.decorations (
   created_at   timestamptz not null default now()
 );
 create index if not exists decorations_tree_idx on public.decorations (tree_id);
+
+-- ornament catalogue (re-runnable: replaces the old, shorter list)
+alter table public.decorations drop constraint if exists decorations_item_type_check;
+alter table public.decorations add constraint decorations_item_type_check check (item_type in (
+  'bauble','candy_cane','star','gift','bell','bow','snowflake','pinecone',
+  'gingerbread','heart','icicle','angel','candy','snowman'));
 
 create table if not exists public.tree_votes (
   tree_id    uuid not null references public.trees(id) on delete cascade,
@@ -66,6 +72,12 @@ create table if not exists public.wishes (
   created_at     timestamptz not null default now()
 );
 create index if not exists wishes_created_idx on public.wishes (created_at desc);
+
+-- Stocking Studio: custom design (JSON) and an optional attached photo (small JPEG data URL)
+alter table public.wishes add column if not exists design jsonb;
+alter table public.wishes add column if not exists photo text;
+alter table public.wishes drop constraint if exists wishes_photo_size;
+alter table public.wishes add constraint wishes_photo_size check (photo is null or char_length(photo) < 600000);
 
 -- ---------- Seed: the single community tree ---------------------------
 

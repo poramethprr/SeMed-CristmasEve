@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Billboard, Sparkles } from "@react-three/drei";
 import { makeSpriteTexture } from "@/lib/sprites";
 import * as THREE from "three";
-import type { DbDeco, Fx, LightMode } from "@/lib/types";
+import { Ornament, makeStarGeometry } from "./OrnamentModels";
+import { makeBarkTexture, makeBoughGeometry, makeNeedleTexture } from "@/lib/treeKit";
+import type { DbDeco, Fx, GarlandMode, LightMode } from "@/lib/types";
 
 // ---- Tree profile (local units, before growth scaling) -----------------
 const MAX_TIERS = 7;
@@ -23,135 +25,6 @@ function surfaceRadius(y: number, tiers: number) {
   return r;
 }
 
-const TIER_COLORS = ["#1f7a4d", "#27905a", "#1c6b45", "#2a9a62"];
-
-function makeStarGeometry(outer: number, inner: number, depth: number) {
-  const s = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    const x = Math.cos(a) * r;
-    const y = Math.sin(a) * r;
-    if (i === 0) s.moveTo(x, y);
-    else s.lineTo(x, y);
-  }
-  s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
-  g.translate(0, 0, -depth / 2);
-  return g;
-}
-
-// ---- Ornament ----------------------------------------------------------
-function Ornament({
-  deco,
-  selected,
-  onSelect,
-}: {
-  deco: DbDeco;
-  selected: boolean;
-  onSelect: (id: string) => void;
-}) {
-  const ref = useRef<THREE.Group>(null);
-  const starGeo = useMemo(() => makeStarGeometry(0.16, 0.07, 0.05), []);
-  useFrame(({ clock }, dt) => {
-    const g = ref.current;
-    if (!g) return;
-    const target = selected ? 1.3 + Math.sin(clock.elapsedTime * 6) * 0.08 : 1;
-    g.scale.setScalar(THREE.MathUtils.damp(g.scale.x, target, 10, dt));
-  });
-  const c = deco.color;
-  return (
-    <group position={[deco.pos_x, deco.pos_y, deco.pos_z]}>
-      <group ref={ref}>
-        {deco.item_type === "bauble" && (
-          <>
-            <mesh>
-              <sphereGeometry args={[0.13, 16, 12]} />
-              <meshStandardMaterial color={c} metalness={0.6} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, 0.14, 0]}>
-              <cylinderGeometry args={[0.03, 0.03, 0.04, 8]} />
-              <meshStandardMaterial color="#d4af37" metalness={0.8} roughness={0.3} />
-            </mesh>
-          </>
-        )}
-        {deco.item_type === "candy_cane" && (
-          <>
-            <mesh position={[0, -0.05, 0]}>
-              <cylinderGeometry args={[0.03, 0.03, 0.34, 8]} />
-              <meshStandardMaterial color="#ffffff" />
-            </mesh>
-            <mesh position={[0.07, 0.12, 0]}>
-              <torusGeometry args={[0.07, 0.03, 8, 12, Math.PI]} />
-              <meshStandardMaterial color={c} />
-            </mesh>
-          </>
-        )}
-        {deco.item_type === "star" && (
-          <mesh geometry={starGeo}>
-            <meshStandardMaterial
-              color={c}
-              emissive={c}
-              emissiveIntensity={0.5}
-              metalness={0.4}
-              roughness={0.3}
-            />
-          </mesh>
-        )}
-        {deco.item_type === "gift" && (
-          <>
-            <mesh>
-              <boxGeometry args={[0.2, 0.2, 0.2]} />
-              <meshStandardMaterial color={c} />
-            </mesh>
-            <mesh>
-              <boxGeometry args={[0.215, 0.04, 0.215]} />
-              <meshStandardMaterial color="#fff6d6" />
-            </mesh>
-            <mesh>
-              <boxGeometry args={[0.04, 0.215, 0.215]} />
-              <meshStandardMaterial color="#fff6d6" />
-            </mesh>
-          </>
-        )}
-        {deco.item_type === "bell" && (
-          <>
-            <mesh>
-              <sphereGeometry args={[0.12, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.72]} />
-              <meshStandardMaterial
-                color={c}
-                metalness={0.8}
-                roughness={0.25}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
-            <mesh position={[0, -0.1, 0]}>
-              <sphereGeometry args={[0.035, 8, 6]} />
-              <meshStandardMaterial color="#d4af37" metalness={0.8} />
-            </mesh>
-          </>
-        )}
-        {selected && (
-          <mesh>
-            <sphereGeometry args={[0.24, 12, 10]} />
-            <meshBasicMaterial color="#fff6a8" transparent opacity={0.35} depthWrite={false} />
-          </mesh>
-        )}
-        {/* generous invisible hit target */}
-        <mesh
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(deco.id);
-          }}
-        >
-          <sphereGeometry args={[0.22, 8, 6]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
 // ---- Fairy lights ------------------------------------------------------
 const BULBS = 56;
 function FairyLights({ tiers, mode }: { tiers: number; mode: LightMode }) {
@@ -162,7 +35,7 @@ function FairyLights({ tiers, mode }: { tiers: number; mode: LightMode }) {
     const out: THREE.Vector3[] = [];
     for (let i = 0; i < BULBS; i++) {
       const y = 1.0 + (i / BULBS) * (top - 1.0);
-      const r = surfaceRadius(y, tiers) * 1.03 + 0.02;
+      const r = surfaceRadius(y, tiers) * 1.17 + 0.03;
       const a = i * 0.95;
       out.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
     }
@@ -206,18 +79,48 @@ function FairyLights({ tiers, mode }: { tiers: number; mode: LightMode }) {
   );
 }
 
+// ---- Garland (spiral of tinsel) ----------------------------------------
+const GARLAND_STYLE: Record<Exclude<GarlandMode, "off">, { color: string; metalness: number; roughness: number; emissive: string }> = {
+  gold: { color: "#e9b824", metalness: 0.9, roughness: 0.25, emissive: "#6b4a00" },
+  silver: { color: "#e6ebf2", metalness: 0.95, roughness: 0.22, emissive: "#3a4350" },
+  red: { color: "#c1121f", metalness: 0.2, roughness: 0.55, emissive: "#3a0508" },
+};
+function Garland({ tiers, mode }: { tiers: number; mode: Exclude<GarlandMode, "off"> }) {
+  const geo = useMemo(() => {
+    const top = topYFor(tiers) - 0.45;
+    const pts: THREE.Vector3[] = [];
+    const N = 150;
+    for (let k = 0; k <= N; k++) {
+      const y = 1.05 + (k / N) * (top - 1.05);
+      const r = surfaceRadius(y, tiers) * 1.2 + 0.05;
+      const a = k * 0.29;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, y - Math.sin(a * 0.5) * 0.05, Math.sin(a) * r));
+    }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 420, 0.04, 6, false);
+  }, [tiers]);
+  const s = GARLAND_STYLE[mode];
+  return (
+    <mesh geometry={geo} castShadow>
+      <meshStandardMaterial color={s.color} metalness={s.metalness} roughness={s.roughness} emissive={s.emissive} emissiveIntensity={0.4} />
+    </mesh>
+  );
+}
+
 // ---- Tree --------------------------------------------------------------
 export interface TreeProps {
   growth: number; // 0..1
   christmas: boolean;
   decos: DbDeco[];
   lightMode: LightMode;
+  garland: GarlandMode;
   shakeNonce: number;
   fx: Fx;
   placing: boolean; // a tool is armed or an ornament is being moved
   selectedId: string | null;
   onTreeClick: (localPoint: [number, number, number]) => void;
   onSelectDeco: (id: string) => void;
+  canDragDeco: (id: string) => boolean;
+  onDragMove: (id: string, localPoint: [number, number, number]) => void;
 }
 
 export function ChristmasTree({
@@ -225,12 +128,15 @@ export function ChristmasTree({
   christmas,
   decos,
   lightMode,
+  garland,
   shakeNonce,
   fx,
   placing,
   selectedId,
   onTreeClick,
   onSelectDeco,
+  canDragDeco,
+  onDragMove,
 }: TreeProps) {
   const group = useRef<THREE.Group>(null);
   const shakeSparks = useRef<THREE.Group>(null);
@@ -245,6 +151,20 @@ export function ChristmasTree({
   const scale = 0.45 + 0.55 * growth;
   const halo = useMemo(() => makeSpriteTexture("glow"), []);
   const bigStar = useMemo(() => makeStarGeometry(0.42, 0.18, 0.12), []);
+  const boughs = useMemo(
+    () => Array.from({ length: MAX_TIERS }, (_, i) => makeBoughGeometry(tierR(i), TIER_H, i * 1.7 + 1, 9 + (i % 3))),
+    [],
+  );
+  const needle = useMemo(() => {
+    const tx = makeNeedleTexture();
+    tx.repeat.set(5, 2);
+    return tx;
+  }, []);
+  const bark = useMemo(() => {
+    const tx = makeBarkTexture();
+    tx.repeat.set(2, 3);
+    return tx;
+  }, []);
 
   useEffect(() => {
     if (shakeNonce > 0) shakeT.current = 1;
@@ -274,52 +194,108 @@ export function ChristmasTree({
     }
   });
 
-  const handleClick = (e: ThreeEvent<MouseEvent>) => {
-    if (!placing || !group.current) return;
-    e.stopPropagation();
+  const getState = useThree((s) => s.get);
+  const setOrbit = (on: boolean) => {
+    const c = getState().controls as unknown as { enabled: boolean } | null;
+    if (c) c.enabled = on;
+  };
+  const dragId = useRef<string | null>(null);
+
+  // release the drag wherever the pointer is let go
+  useEffect(() => {
+    const end = () => {
+      if (!dragId.current) return;
+      dragId.current = null;
+      document.body.style.cursor = "";
+      const c = getState().controls as unknown as { enabled: boolean } | null;
+      if (c) c.enabled = true;
+    };
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => {
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+  }, [getState]);
+
+  const surfacePoint = (e: ThreeEvent<PointerEvent | MouseEvent>): [number, number, number] | null => {
+    if (!group.current) return null;
     const p = group.current.worldToLocal(e.point.clone());
     // nudge slightly outward so the ornament sits on the needles
     p.x *= 1.04;
     p.z *= 1.04;
-    onTreeClick([p.x, p.y, p.z]);
+    return [p.x, p.y, p.z];
+  };
+
+  const grab = (id: string) => {
+    if (!canDragDeco(id)) return;
+    dragId.current = id;
+    document.body.style.cursor = "grabbing";
+    setOrbit(false); // stop the camera orbiting while dragging
+  };
+
+  const handleMove = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragId.current) return;
+    const p = surfacePoint(e);
+    if (p) onDragMove(dragId.current, p);
+  };
+
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    if (!placing) return;
+    e.stopPropagation();
+    const p = surfacePoint(e);
+    if (p) onTreeClick(p);
   };
 
   return (
     <group ref={group} scale={0.45}>
-      {/* trunk */}
-      <mesh position={[0, 0.55, 0]} castShadow>
-        <cylinderGeometry args={[0.22, 0.3, 1.1, 8]} />
-        <meshStandardMaterial color="#6b4423" flatShading />
+      {/* tree skirt */}
+      <mesh position={[0, 0.05, 0]} receiveShadow>
+        <cylinderGeometry args={[2.1, 2.15, 0.1, 44]} />
+        <meshStandardMaterial color="#a31621" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[2.1, 0.06, 8, 56]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.11, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[1.2, 0.04, 6, 44]} />
+        <meshStandardMaterial color="#ffd23f" metalness={0.6} roughness={0.4} />
       </mesh>
 
-      {/* foliage tiers */}
+      {/* trunk with bark */}
+      <mesh position={[0, 0.6, 0]} castShadow>
+        <cylinderGeometry args={[0.2, 0.32, 1.2, 14]} />
+        <meshStandardMaterial map={bark} roughness={1} />
+      </mesh>
+      <mesh position={[0, 0.12, 0]}>
+        <cylinderGeometry args={[0.34, 0.5, 0.24, 14]} />
+        <meshStandardMaterial map={bark} roughness={1} />
+      </mesh>
+
+      {/* drooping fir boughs: needle texture, scalloped tips, snow dusting */}
       {Array.from({ length: tiers }, (_, i) => (
         <group key={i} rotation={[0, i * 0.5, 0]}>
-        <mesh
-          castShadow
-          receiveShadow
-          position={[0, tierY(i) + TIER_H / 2, 0]}
-          onClick={handleClick}
-          onPointerOver={() => placing && (document.body.style.cursor = "crosshair")}
-          onPointerOut={() => (document.body.style.cursor = "")}
-        >
-          <coneGeometry args={[tierR(i), TIER_H, 12]} />
-          <meshStandardMaterial
-            color={TIER_COLORS[i % TIER_COLORS.length]}
-            flatShading
-            roughness={0.9}
-          />
-        </mesh>
-        {/* snow dusting */}
-        <mesh
-          position={[0, tierY(i) + TIER_H * 0.76, 0]}
-          raycast={() => null}
-        >
-          <coneGeometry args={[tierR(i) * 0.5 * 1.05, TIER_H * 0.5, 12]} />
-          <meshStandardMaterial color="#f4f9ff" flatShading roughness={1} />
-        </mesh>
+          <mesh position={[0, tierY(i) + TIER_H / 2, 0]} raycast={() => null}>
+            <coneGeometry args={[tierR(i) * 0.8, TIER_H * 0.98, 22]} />
+            <meshStandardMaterial color="#082b1b" roughness={1} />
+          </mesh>
+          <mesh
+            geometry={boughs[i]}
+            castShadow
+            receiveShadow
+            position={[0, tierY(i) + TIER_H / 2, 0]}
+            onClick={handleClick}
+            onPointerMove={handleMove}
+            onPointerOver={() => placing && (document.body.style.cursor = "crosshair")}
+            onPointerOut={() => (document.body.style.cursor = "")}
+          >
+            <meshStandardMaterial map={needle} vertexColors roughness={0.88} />
+          </mesh>
         </group>
       ))}
+
+      {garland !== "off" && <Garland tiers={tiers} mode={garland} />}
 
       <FairyLights tiers={tiers} mode={lightMode} />
 
@@ -331,6 +307,7 @@ export function ChristmasTree({
             deco={d}
             selected={d.id === selectedId}
             onSelect={onSelectDeco}
+            onGrab={grab}
           />
         ))}
 

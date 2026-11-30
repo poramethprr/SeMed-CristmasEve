@@ -119,6 +119,7 @@ export function useTreeData(
   const [tree, setTree] = useState<DbTree | null>(null);
   const [decos, setDecos] = useState<DbDeco[]>([]);
   const cb = useRef(onRemoteDeco);
+  const lockRef = useRef<Record<string, number>>({});
   useEffect(() => {
     cb.current = onRemoteDeco;
   });
@@ -159,6 +160,8 @@ export function useTreeData(
           }
           const row = p.new as DbDeco;
           if (row.tree_id !== treeId) return;
+          // ignore echoes of our own in-flight edits so sliders/drags don't jitter
+          if (p.eventType === "UPDATE" && (lockRef.current[row.id] ?? 0) > Date.now()) return;
           setDecos((d) => {
             const i = d.findIndex((x) => x.id === row.id);
             if (i < 0) {
@@ -187,6 +190,9 @@ export function useTreeData(
       return c;
     });
   }, []);
+  const lock = useCallback((id: string, ms: number) => {
+    lockRef.current[id] = Date.now() + ms;
+  }, []);
   const removeDeco = useCallback(
     (id: string) => setDecos((d) => d.filter((x) => x.id !== id)),
     [],
@@ -198,6 +204,7 @@ export function useTreeData(
     setTree,
     upsertDeco,
     removeDeco,
+    lock,
   };
 }
 

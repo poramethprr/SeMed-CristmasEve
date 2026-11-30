@@ -1,4 +1,9 @@
-export type ItemType = "bauble" | "candy_cane" | "star" | "gift" | "bell";
+export type ItemType =
+  | "bauble" | "candy_cane" | "star" | "gift" | "bell"
+  | "bow" | "snowflake" | "pinecone" | "gingerbread" | "heart"
+  | "icicle" | "angel" | "candy" | "snowman";
+export type OrnSize = "s" | "m" | "l";
+export type OrnFinish = "g" | "m" | "t"; // glossy / matte / glitter
 
 export interface DbUser {
   id: string;
@@ -35,10 +40,13 @@ export interface DbWish {
   stocking_color: string;
   cheers_count: number;
   created_at: string;
+  design?: unknown;
+  photo?: string | null;
 }
 
 export type LightMode = "off" | "warm" | "blink" | "rainbow";
 export type Atmosphere = "day" | "night" | "aurora";
 export type CameraPresetName = "overview" | "tree" | "wishes" | "reset";
-export type Tool = { type: ItemType; color: string };
+export type Tool = { type: ItemType; color: string; size: OrnSize; finish: OrnFinish };
+export type GarlandMode = "off" | "gold" | "silver" | "red";
 export type Fx = { kind: "water" | "fertilize"; nonce: number };

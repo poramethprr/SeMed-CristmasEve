@@ -13,6 +13,7 @@ import { ToneMappingMode } from "postprocessing";
 import { getGrowth, type EventPhase } from "@/lib/eventTime";
 import type {
   Atmosphere,
+  GarlandMode,
   CameraPresetName,
   DbDeco,
   DbTree,
@@ -75,6 +76,7 @@ export interface SceneProps {
   phase: EventPhase;
   atmosphere: Atmosphere;
   lightMode: LightMode;
+  garland: GarlandMode;
   preset: { name: CameraPresetName; nonce: number };
   shakeNonce: number;
   fx: Fx;
@@ -87,6 +89,8 @@ export interface SceneProps {
   selectedId: string | null;
   onTreeClick: (p: [number, number, number]) => void;
   onSelectDeco: (id: string | null) => void;
+  canDragDeco: (id: string) => boolean;
+  onDragMove: (id: string, p: [number, number, number]) => void;
   onPropMessage: (m: string) => void;
   onOpenWishes: () => void;
 }
@@ -117,12 +121,15 @@ export default function Scene(props: SceneProps) {
         christmas={christmas}
         decos={props.decos}
         lightMode={props.lightMode}
+        garland={props.garland}
         shakeNonce={props.shakeNonce}
         fx={props.fx}
         placing={props.placing}
         selectedId={props.selectedId}
         onTreeClick={props.onTreeClick}
         onSelectDeco={props.onSelectDeco}
+        canDragDeco={props.canDragDeco}
+        onDragMove={props.onDragMove}
       />
       <SantaFlight nonce={props.santaNonce} onClick={props.onSanta} />
       <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} />

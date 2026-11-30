@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import {
-  Camera,
   Droplets,
-  Lightbulb,
+  Gift,
+  Maximize,
   Pencil,
+  RotateCcw,
   Sprout,
-  Trash2,
-  Move,
+  TreePine,
   Waves,
-  X,
+  type LucideIcon,
 } from "lucide-react";
 import Scene from "./scene/Scene";
 import type { Quality } from "./scene/Effects";
@@ -33,14 +33,21 @@ import {
   getTimeOverrideActive,
   type EventPhase,
 } from "@/lib/eventTime";
-import { ORNAMENTS, ORNAMENT_COLORS, PROP_MESSAGES, ornamentInfo } from "@/lib/items";
+import { ORNAMENTS, ORNAMENT_COLORS, PROP_MESSAGES, ornamentInfo, packOrn } from "@/lib/items";
+import { OrnamentIcon } from "./OrnamentIcons";
+import { OrnamentEditor } from "./OrnamentEditor";
+import { AtmosphereThumb, FinishThumb, GarlandThumb, LightThumb, SizeThumb } from "./Thumbs";
 import type {
   Atmosphere,
   CameraPresetName,
   DbDeco,
   DbTree,
   Fx,
+  GarlandMode,
+  ItemType,
   LightMode,
+  OrnFinish,
+  OrnSize,
   Tool,
 } from "@/lib/types";
 
@@ -52,7 +59,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "gallery", label: "🏆 ประกวด" },
   { id: "wishes", label: "🧦 คำอธิษฐาน" },
 ];
-const LIGHT_CYCLE: LightMode[] = ["warm", "blink", "rainbow", "off"];
 const LIGHT_LABEL: Record<LightMode, string> = {
   off: "ปิดไฟ",
   warm: "ไฟอุ่น",
@@ -64,11 +70,18 @@ const ATMOS: { id: Atmosphere; label: string }[] = [
   { id: "night", label: "🌙 คืนอบอุ่น" },
   { id: "aurora", label: "🌌 ออโรร่า" },
 ];
-const PRESET_BTNS: { id: CameraPresetName; label: string }[] = [
-  { id: "overview", label: "ภาพรวม" },
-  { id: "tree", label: "ใกล้ต้นไม้" },
-  { id: "wishes", label: "มุมคำอธิษฐาน" },
-  { id: "reset", label: "รีเซ็ต" },
+const PRESET_BTNS: { id: CameraPresetName; label: string; Icon: LucideIcon }[] = [
+  { id: "overview", label: "ภาพรวม", Icon: Maximize },
+  { id: "tree", label: "ใกล้ต้นไม้", Icon: TreePine },
+  { id: "wishes", label: "ถุงเท้า", Icon: Gift },
+  { id: "reset", label: "รีเซ็ต", Icon: RotateCcw },
+];
+const LIGHT_CYCLE_ORDER: LightMode[] = ["warm", "blink", "rainbow", "off"];
+const GARLAND_OPTIONS: { id: GarlandMode; label: string }[] = [
+  { id: "off", label: "ไม่มี" },
+  { id: "gold", label: "ทอง" },
+  { id: "silver", label: "เงิน" },
+  { id: "red", label: "แดง" },
 ];
 
 function usePhase(): [EventPhase, () => void] {
@@ -107,7 +120,14 @@ export default function GameApp() {
   const [dockOpen, setDockOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [fx, setFx] = useState<Fx>({ kind: "water", nonce: 0 });
-  const [tool, setTool] = useState<Tool | null>(null);
+  const [toolType, setToolType] = useState<ItemType | null>(null);
+  const [opts, setOpts] = useState<{ color: string; size: OrnSize; finish: OrnFinish }>({
+    color: ORNAMENT_COLORS[0],
+    size: "m",
+    finish: "g",
+  });
+  const tool: Tool | null = toolType ? { type: toolType, ...opts } : null;
+  const [garland, setGarland] = useState<GarlandMode>("off");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -138,7 +158,7 @@ export default function GameApp() {
     },
     [userId, push],
   );
-  const { tree, decos, setTree, upsertDeco, removeDeco } = useTreeData(
+  const { tree, decos, setTree, upsertDeco, removeDeco, lock } = useTreeData(
     sceneTreeId,
     onRemoteDeco,
   );
@@ -150,6 +170,40 @@ export default function GameApp() {
   const showCare = tab !== "personal" && tree?.type !== "personal";
   const placing = canEdit && (!!tool || moving);
   const selected = decos.find((d) => d.id === selectedId) ?? null;
+
+  // ---- editing placed ornaments (drag / sliders / colour) ----
+  const decosRef = useRef(decos);
+  useEffect(() => {
+    decosRef.current = decos;
+  });
+  const pending = useRef<Record<string, Partial<DbDeco>>>({});
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const patchDeco = useCallback(
+    (id: string, patch: Partial<DbDeco>, delay = 350) => {
+      const cur = decosRef.current.find((x) => x.id === id);
+      if (!cur) return;
+      pending.current[id] = { ...pending.current[id], ...patch };
+      lock(id, 1500);
+      upsertDeco({ ...cur, ...pending.current[id] });
+      clearTimeout(timers.current[id]);
+      timers.current[id] = setTimeout(async () => {
+        const body = pending.current[id];
+        delete pending.current[id];
+        const sb = getSupabase();
+        if (!sb || !body) return;
+        const { error } = await sb.from("decorations").update(body).eq("id", id);
+        if (error) push(error.message);
+      }, delay);
+    },
+    [lock, upsertDeco, push],
+  );
+  const canDragDeco = useCallback(
+    (id: string) => {
+      const x = decosRef.current.find((d) => d.id === id);
+      return !!x && !!userId && x.user_id === userId && canEdit;
+    },
+    [userId, canEdit],
+  );
 
   // ---- realtime "events" broadcast (toasts for others' watering) ----
   const events = useRef<ReturnType<NonNullable<ReturnType<typeof getSupabase>>["channel"]> | null>(null);
@@ -241,7 +295,7 @@ export default function GameApp() {
         tree_id: tree.id,
         user_id: userId,
         item_type: tool.type,
-        color: tool.color,
+        color: packOrn(tool.color, tool.size, tool.finish),
         pos_x: p[0],
         pos_y: p[1],
         pos_z: p[2],
@@ -297,6 +351,28 @@ export default function GameApp() {
     setMoving(false);
   }
 
+  async function duplicateSelected() {
+    const sb = getSupabase();
+    if (!sb || !selected || !tree || !userId) return;
+    const { data, error } = await sb
+      .from("decorations")
+      .insert({
+        tree_id: tree.id,
+        user_id: userId,
+        item_type: selected.item_type,
+        color: selected.color,
+        pos_x: selected.pos_x * 1.0,
+        pos_y: selected.pos_y - 0.18,
+        pos_z: selected.pos_z * 1.0,
+      })
+      .select()
+      .single();
+    if (error) return push(error.message);
+    upsertDeco(data as DbDeco);
+    setSelectedId((data as DbDeco).id);
+    push("ทำสำเนาแล้ว — ลากไปวางที่ใหม่ได้เลย");
+  }
+
   async function cheerSelected() {
     const sb = getSupabase();
     if (!sb || !selected || cheered.has(selected.id)) return;
@@ -343,6 +419,7 @@ export default function GameApp() {
         phase={phase}
         atmosphere={atmosphere}
         lightMode={lightMode}
+        garland={garland}
         preset={preset}
         shakeNonce={shakeNonce}
         fx={fx}
@@ -356,6 +433,8 @@ export default function GameApp() {
         placing={placing}
         selectedId={selectedId}
         onTreeClick={handleTreeClick}
+        canDragDeco={canDragDeco}
+        onDragMove={(id, p) => patchDeco(id, { pos_x: p[0], pos_y: p[1], pos_z: p[2] }, 140)}
         onSelectDeco={(id) => {
           setSelectedId(id);
           if (!id) setMoving(false);
@@ -451,45 +530,24 @@ export default function GameApp() {
         />
       )}
 
-      {/* ---- selected ornament card ---- */}
+      {/* ---- selected ornament card / editor ---- */}
       {selected && (
-        <div className={`panel absolute bottom-44 left-2 z-30 w-64 max-w-[calc(100vw-1rem)] p-3 pt-5 sm:bottom-40 sm:left-3`}>
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-lg">
-                {ornamentInfo(selected.item_type).emoji} {ornamentInfo(selected.item_type).label}
-              </div>
-              <div className="text-sm text-white/75">
-                แขวนโดย {users[selected.user_id]?.display_name ?? "ไม่ระบุชื่อ"}
-              </div>
-            </div>
-            <button onClick={() => { setSelectedId(null); setMoving(false); }} aria-label="ปิด">
-              <X size={16} />
-            </button>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <button
-              onClick={cheerSelected}
-              disabled={cheered.has(selected.id)}
-              className="rounded-full bg-rose-500 px-3 py-1 text-sm font-semibold disabled:opacity-60"
-            >
-              ❤️ {selected.cheers_count}
-            </button>
-            {selected.user_id === userId && (
-              <>
-                <button
-                  onClick={() => setMoving((m) => !m)}
-                  className={`flex items-center gap-1 rounded-full px-3 py-1 text-sm ${moving ? "bg-amber-400 text-slate-900" : "bg-white/15"}`}
-                >
-                  <Move size={13} /> {moving ? "แตะต้นไม้เพื่อวาง" : "ย้าย"}
-                </button>
-                <button onClick={removeSelected} className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-sm hover:bg-red-500/70">
-                  <Trash2 size={13} /> ลบ
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+        <OrnamentEditor
+          deco={selected}
+          mine={selected.user_id === userId && canEdit}
+          users={users}
+          cheered={cheered.has(selected.id)}
+          moving={moving}
+          onClose={() => {
+            setSelectedId(null);
+            setMoving(false);
+          }}
+          onCheer={cheerSelected}
+          onDuplicate={duplicateSelected}
+          onToggleMove={() => setMoving((m) => !m)}
+          onRemove={removeSelected}
+          onPatch={(patch) => patchDeco(selected.id, patch)}
+        />
       )}
 
       {/* ---- bottom controls ---- */}
@@ -504,13 +562,13 @@ export default function GameApp() {
             >
               {tool ? (
                 <>
-                  {ORNAMENTS.find((o) => o.type === tool.type)?.emoji} แตะต้นไม้เพื่อแขวน ·{" "}
+                  <OrnamentIcon k={tool.type} color={tool.color} size={22} /> แตะต้นไม้เพื่อแขวน ·{" "}
                   <span
                     role="button"
                     className="underline"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setTool(null);
+                      setToolType(null);
                     }}
                   >
                     ยกเลิก
@@ -521,40 +579,71 @@ export default function GameApp() {
               )}
             </button>
             <div
-              className={`${dockOpen ? "flex" : "hidden"} glass rise-in pointer-events-auto max-w-full items-center gap-3 overflow-x-auto rounded-3xl px-3 pb-2 pt-3 [scrollbar-width:none] sm:flex`}
+              className={`${dockOpen ? "flex" : "hidden"} glass rise-in pointer-events-auto max-w-full flex-col gap-2 rounded-3xl p-2.5 sm:flex`}
             >
-              <div className="flex gap-1.5">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 pt-1 [scrollbar-width:thin]">
                 {ORNAMENTS.map((o) => (
                   <button
                     key={o.type}
                     title={o.label}
-                    data-active={tool?.type === o.type}
+                    data-active={toolType === o.type}
                     onClick={() => {
-                      setTool((t) => (t?.type === o.type ? null : { type: o.type, color: t?.color ?? ORNAMENT_COLORS[0] }));
+                      setToolType((t) => (t === o.type ? null : o.type));
                       setDockOpen(false);
                     }}
                     className="dock-item"
                   >
-                    <span className="dock-emoji">{o.emoji}</span>
+                    <OrnamentIcon k={o.type} color={opts.color} size={42} className="dock-emoji" />
                     {o.label}
                   </button>
                 ))}
               </div>
-              <div className="hidden h-10 w-px bg-white/20 sm:block" />
-              <div className="flex flex-col items-start gap-1">
-                <div className="flex gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-1 sm:justify-start">
+                <div className="flex items-center gap-1.5">
                   {ORNAMENT_COLORS.map((c) => (
                     <button
                       key={c}
                       aria-label={`สี ${c}`}
-                      data-active={tool?.color === c}
-                      onClick={() => setTool((t) => ({ type: t?.type ?? "bauble", color: c }))}
+                      data-active={opts.color === c}
+                      onClick={() => setOpts((o) => ({ ...o, color: c }))}
                       className="swatch"
                       style={{ background: c }}
                     />
                   ))}
+                  <label
+                    className="swatch relative cursor-pointer overflow-hidden"
+                    style={{ background: "conic-gradient(#f43f5e,#f59e0b,#84cc16,#06b6d4,#8b5cf6,#f43f5e)" }}
+                    title="เลือกสีเอง"
+                  >
+                    <input
+                      type="color"
+                      value={/^#[0-9a-f]{6}$/i.test(opts.color) ? opts.color : "#e63946"}
+                      onChange={(e) => setOpts((o) => ({ ...o, color: e.target.value }))}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </label>
                 </div>
-                <span className="hidden whitespace-nowrap text-xs text-white/75 sm:block">
+                <div className="flex items-center gap-1">
+                  {(["s", "m", "l"] as const).map((s) => (
+                    <button key={s} data-active={opts.size === s} onClick={() => setOpts((o) => ({ ...o, size: s }))} className="thumb !p-0.5" title={`ขนาด ${s}`}>
+                      <SizeThumb size={s} color={opts.color} />
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1">
+                  {(["g", "m", "t"] as const).map((f) => (
+                    <button
+                      key={f}
+                      data-active={opts.finish === f}
+                      onClick={() => setOpts((o) => ({ ...o, finish: f }))}
+                      className="thumb !p-0.5"
+                      title={{ g: "เงา", m: "ด้าน", t: "กลิตเตอร์" }[f]}
+                    >
+                      <FinishThumb finish={f} color={opts.color} />
+                    </button>
+                  ))}
+                </div>
+                <span className="hidden whitespace-nowrap text-xs text-white/70 lg:block">
                   {tool ? "👆 แตะที่ต้นไม้เพื่อแขวน" : "เลือกของประดับ แล้วแตะที่ต้นไม้"}
                 </span>
               </div>
@@ -593,39 +682,63 @@ export default function GameApp() {
 
         <button
           onClick={() => setMoreOpen((o) => !o)}
-          className="glass pill pointer-events-auto sm:!hidden"
+          className="glass pill pointer-events-auto"
           data-active={moreOpen}
         >
           ⚙️ ตั้งค่า / มุมกล้อง {moreOpen ? "▾" : "▴"}
         </button>
         <div
-          className={`${moreOpen ? "flex" : "hidden"} glass pointer-events-auto max-w-full flex-wrap items-center justify-center gap-1 rounded-3xl p-1.5 sm:flex sm:rounded-full`}
+          className={`${moreOpen ? "flex" : "hidden"} glass pointer-events-auto max-h-[46dvh] max-w-full flex-wrap items-start justify-center gap-x-4 gap-y-2 overflow-y-auto rounded-3xl p-2.5`}
         >
-          <button
-            onClick={() => setLightMode((m) => LIGHT_CYCLE[(LIGHT_CYCLE.indexOf(m) + 1) % LIGHT_CYCLE.length])}
-            data-active={lightMode !== "off"}
-            className="pill"
-          >
-            <Lightbulb size={15} /> {LIGHT_LABEL[lightMode]}
-          </button>
-          <span className="hidden h-5 w-px bg-white/20 sm:block" />
-          {ATMOS.map((a) => (
-            <button key={a.id} onClick={() => setAtmosphere(a.id)} data-active={atmosphere === a.id} className="pill">
-              {a.label}
-            </button>
-          ))}
-          <span className="hidden h-5 w-px bg-white/20 sm:block" />
-          <Camera size={15} className="ml-1 opacity-70" />
-          {PRESET_BTNS.map((b) => (
-            <button
-              key={b.id}
-              onClick={() => setPreset((p) => ({ name: b.id, nonce: p.nonce + 1 }))}
-              className="pill !px-2.5"
-            >
-              {b.label}
-            </button>
-          ))}
-          <span className="hidden h-5 w-px bg-white/20 sm:block" />
+          <div>
+            <div className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-white/55">ท้องฟ้า</div>
+            <div className="flex gap-1">
+              {ATMOS.map((a) => (
+                <button key={a.id} onClick={() => setAtmosphere(a.id)} data-active={atmosphere === a.id} className="thumb !p-1" title={a.label}>
+                  <AtmosphereThumb id={a.id} />
+                  <span>{a.label.replace(/^\S+\s/, "")}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-white/55">ไฟประดับ</div>
+            <div className="flex gap-1">
+              {LIGHT_CYCLE_ORDER.map((m) => (
+                <button key={m} onClick={() => setLightMode(m)} data-active={lightMode === m} className="thumb !p-1" title={LIGHT_LABEL[m]}>
+                  <LightThumb mode={m} />
+                  <span>{LIGHT_LABEL[m]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-white/55">สายระย้า</div>
+            <div className="flex gap-1">
+              {GARLAND_OPTIONS.map((g) => (
+                <button key={g.id} onClick={() => setGarland(g.id)} data-active={garland === g.id} className="thumb !p-1" title={g.label}>
+                  <GarlandThumb mode={g.id} />
+                  <span>{g.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-white/55">มุมกล้อง</div>
+            <div className="flex gap-1">
+              {PRESET_BTNS.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => setPreset((p) => ({ name: b.id, nonce: p.nonce + 1 }))}
+                  className="thumb !h-[3.7rem] !w-14"
+                  title={b.label}
+                >
+                  <b.Icon size={20} />
+                  <span>{b.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             onClick={() =>
               setQuality((q) => {
@@ -635,7 +748,7 @@ export default function GameApp() {
               })
             }
             title="สลับคุณภาพกราฟิก (เครื่องช้าให้เลือกประหยัด)"
-            className="pill"
+            className="pill self-center bg-white/10"
           >
             ✨ {quality === "high" ? "กราฟิกสูง" : "กราฟิกประหยัด"}
           </button>

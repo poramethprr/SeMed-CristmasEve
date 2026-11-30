@@ -1,61 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Heart, Shuffle, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Heart, Shuffle } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { PanelHeader } from "./PanelHeader";
 import {
   getCountdown,
   getEventPhase,
   getNextMilestone,
   type Countdown as CountdownT,
 } from "@/lib/eventTime";
-import {
-  STOCKING_COLORS,
-  STOCKING_STYLES,
-  packStocking,
-  parseStocking,
-  type StockingStyle,
-} from "@/lib/items";
+import { packStocking } from "@/lib/items";
+import { designFromWish, type StockingDesign } from "@/lib/design";
+import { StockingArt } from "./StockingArt";
+import { StockingStudio } from "./StockingStudio";
 import type { DbDeco, DbTree, DbUser, DbWish } from "@/lib/types";
 
 export const glass = "glass";
-
-// ---- Shared festive panel header --------------------------------------
-function PanelHeader({
-  icon,
-  title,
-  subtitle,
-  onClose,
-  children,
-}: {
-  icon: string;
-  title: string;
-  subtitle?: string;
-  onClose?: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <header className="relative z-[1] flex items-center gap-3 px-4 pb-3 pt-8">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-rose-500 to-amber-400 text-2xl shadow-lg shadow-rose-950/50">
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <h3 className="title-gradient truncate text-lg font-extrabold">{title}</h3>
-        {subtitle && <p className="truncate text-xs text-white/65">{subtitle}</p>}
-      </div>
-      {children}
-      {onClose && (
-        <button
-          onClick={onClose}
-          aria-label="ปิด"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 transition hover:rotate-90 hover:bg-white/25"
-        >
-          <X size={18} />
-        </button>
-      )}
-    </header>
-  );
-}
 
 // ---- Countdown badge ---------------------------------------------------
 export function CountdownBadge() {
@@ -351,23 +312,14 @@ export function Gallery({
 }
 
 // ---- Stocking wishes ---------------------------------------------------
-function Stocking({ color, style, size = 72 }: { color: string; style: StockingStyle; size?: number }) {
-  return (
-    <svg viewBox="0 0 60 84" width={size} height={size * 1.4} aria-hidden className="drop-shadow-[0_6px_6px_rgba(0,0,0,.35)]">
-      <path d="M14 8 h24 v38 q0 8 8 12 l8 4 q6 4 2 12 q-4 8 -14 4 l-22 -10 q-8 -4 -8 -14 z" fill={color} />
-      <path d="M14 8 h8 v38 q0 8 8 12 l6 3 q-12 4 -22 -4 q-0 -2 0 -10 z" fill="#ffffff" opacity="0.14" />
-      {style === "stripe" &&
-        [22, 32, 42].map((y) => (
-          <rect key={y} x="14" y={y} width="24" height="4" fill="#ffffff" opacity="0.8" />
-        ))}
-      {style === "dots" &&
-        [[22, 20], [30, 28], [22, 36], [30, 44]].map(([x, y]) => (
-          <circle key={`${x}${y}`} cx={x} cy={y} r="2.6" fill="#ffffff" opacity="0.85" />
-        ))}
-      <rect x="10" y="2" width="32" height="12" rx="5" fill="#ffffff" />
-      <circle cx="26" cy="8" r="2" fill="#fde047" />
-    </svg>
-  );
+const LIST_COLS = "id,user_id,message,stocking_color,cheers_count,created_at,design";
+
+function ago(iso: string): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "เมื่อสักครู่";
+  if (s < 3600) return `${Math.floor(s / 60)} นาทีที่แล้ว`;
+  if (s < 86400) return `${Math.floor(s / 3600)} ชั่วโมงที่แล้ว`;
+  return `${Math.floor(s / 86400)} วันที่แล้ว`;
 }
 
 export function WishesWall({
@@ -388,22 +340,33 @@ export function WishesWall({
   notify: (m: string) => void;
 }) {
   const [wishes, setWishes] = useState<DbWish[]>([]);
+  const [photos, setPhotos] = useState<Record<string, string>>({});
   const [seed, setSeed] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [bounce, setBounce] = useState<{ id: string; n: number } | null>(null);
-  const [msg, setMsg] = useState("");
-  const [color, setColor] = useState(STOCKING_COLORS[0]);
-  const [style, setStyle] = useState<StockingStyle>("plain");
+  const [view, setView] = useState<"line" | "grid">("line");
+  const [studio, setStudio] = useState(false);
   const [sending, setSending] = useState(false);
+  const [zoom, setZoom] = useState<string | null>(null);
 
   useEffect(() => {
     const sb = getSupabase();
     if (!sb) return;
     let alive = true;
-    sb.from("wishes")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .then(({ data }) => alive && data && setWishes(data as DbWish[]));
+    (async () => {
+      const first = await sb.from("wishes").select(LIST_COLS).order("created_at", { ascending: false }).limit(150);
+      let rows = first.data as DbWish[] | null;
+      if (first.error) {
+        // design column not created yet (old schema) → plain list
+        const plain = await sb
+          .from("wishes")
+          .select("id,user_id,message,stocking_color,cheers_count,created_at")
+          .order("created_at", { ascending: false })
+          .limit(150);
+        rows = plain.data as DbWish[] | null;
+      }
+      if (alive && rows) setWishes(rows);
+    })();
     const ch = sb
       .channel("wishes-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "wishes" }, (p) => {
@@ -412,7 +375,13 @@ export function WishesWall({
           setWishes((w) => w.filter((x) => x.id !== id));
           return;
         }
-        const row = p.new as DbWish;
+        const full = p.new as DbWish;
+        if (full.photo) {
+          const ph = full.photo;
+          setPhotos((s) => ({ ...s, [full.id]: ph }));
+        }
+        const row = { ...full };
+        delete row.photo;
         setWishes((w) => {
           const i = w.findIndex((x) => x.id === row.id);
           if (i < 0) return [row, ...w];
@@ -429,31 +398,66 @@ export function WishesWall({
   }, []);
 
   // deterministic "shuffle": order by a hash of (id, seed); seed 0 = newest first
-  const visible = useMemo(() => {
-    if (seed === 0) return wishes.slice(0, 12);
+  const ordered = useMemo(() => {
+    if (seed === 0) return wishes;
     const h = (s: string) => {
       let x = seed;
       for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 2654435761);
       return x >>> 0;
     };
-    return [...wishes].sort((a, b) => h(a.id) - h(b.id)).slice(0, 12);
+    return [...wishes].sort((a, b) => h(a.id) - h(b.id));
   }, [wishes, seed]);
+  const visible = view === "line" ? ordered.slice(0, 14) : ordered;
 
   const open = wishes.find((w) => w.id === openId) ?? null;
+  const openDesign = open ? designFromWish(open) : null;
+  const openPhoto = open ? photos[open.id] : undefined;
 
-  async function submit() {
+  // load the photo lazily when a wish with a photo is opened
+  const needPhoto = !!open && !!openDesign?.hasPhoto && !openPhoto;
+  useEffect(() => {
     const sb = getSupabase();
-    if (!sb || !myId || !msg.trim()) return;
+    if (!sb || !openId || !needPhoto) return;
+    let alive = true;
+    sb.from("wishes")
+      .select("photo")
+      .eq("id", openId)
+      .single()
+      .then(({ data }) => {
+        const p = (data as { photo?: string | null } | null)?.photo;
+        if (alive && p) setPhotos((s) => ({ ...s, [openId]: p }));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [openId, needPhoto]);
+
+  async function submit(design: StockingDesign, message: string, photo: string | null) {
+    const sb = getSupabase();
+    if (!sb || !myId) return;
     setSending(true);
-    const { error } = await sb.from("wishes").insert({
-      user_id: myId,
-      message: msg.trim(),
-      stocking_color: packStocking(color, style),
-    });
+    const base = { user_id: myId, message, stocking_color: packStocking(design.color, "plain") };
+    let { data, error } = await sb
+      .from("wishes")
+      .insert({ ...base, design, photo })
+      .select("id")
+      .single();
+    if (error && /design|photo|column|schema/i.test(error.message)) {
+      // database not migrated yet → save the plain wish so nothing is lost
+      ({ data, error } = await sb.from("wishes").insert(base).select("id").single());
+      if (!error) notify("บันทึกแล้ว แต่ยังไม่ได้เปิดการออกแบบเต็มรูปแบบ — รัน supabase/schema.sql ใหม่");
+    }
     setSending(false);
     if (error) return notify(error.message);
-    setMsg("");
+    setStudio(false);
     setSeed(0);
+    setView("line");
+    if (data) {
+      const id = (data as { id: string }).id;
+      setOpenId(id);
+      setBounce({ id, n: 1 });
+      if (photo) setPhotos((s) => ({ ...s, [id]: photo }));
+    }
     notify("แขวนถุงเท้าคำอธิษฐานแล้ว 🧦✨");
   }
 
@@ -465,120 +469,139 @@ export function WishesWall({
     await sb.rpc("cheer_wish", { p_id: w.id });
   }
 
-  return (
-    <section className="panel rise-in absolute inset-x-2 bottom-2 top-[9.5rem] z-30 mx-auto flex max-w-4xl flex-col sm:inset-x-3 sm:bottom-24 sm:top-28">
-      <div className="panel-snow" />
-      <PanelHeader icon="🧦" title="ถุงเท้าคำอธิษฐาน" subtitle={`${wishes.length} คำอธิษฐานบนกำแพงนี้`} onClose={onClose}>
-        <button
-          onClick={() => {
-            setSeed(1 + Math.floor(Math.random() * 1e9));
-            setOpenId(null);
-          }}
-          className="btn btn-gold !px-3.5 !py-2 text-sm"
-        >
-          <Shuffle size={15} /> <span className="hidden sm:inline">สุ่มคำอธิษฐาน</span>
-          <span className="sm:hidden">สุ่ม</span>
-        </button>
-      </PanelHeader>
+  const pickWish = (w: DbWish) => {
+    setOpenId(w.id);
+    setBounce({ id: w.id, n: (bounce?.n ?? 0) + 1 });
+  };
 
-      <div className="flex-1 overflow-y-auto [scrollbar-width:thin]">
-        {/* glowing garland with hanging stockings */}
-        <div className="relative px-4">
-          <div className="garland" />
-          <div className="-mt-2 flex gap-3 overflow-x-auto px-1 pb-3 pt-1 [scrollbar-width:none]">
-            {visible.length === 0 && (
-              <p className="w-full py-8 text-center text-sm text-white/60">ยังไม่มีคำอธิษฐาน เป็นคนแรกเลย!</p>
-            )}
-            {visible.map((w) => {
-              const s = parseStocking(w.stocking_color);
-              const active = bounce?.id === w.id;
-              return (
-                <button
-                  key={`${w.id}-${active ? bounce?.n : 0}`}
-                  onClick={() => {
-                    setOpenId(w.id);
-                    setBounce({ id: w.id, n: (bounce?.n ?? 0) + 1 });
-                  }}
-                  className={`group relative flex shrink-0 origin-top flex-col items-center ${
-                    active ? "stocking-bounce" : "sway"
-                  } ${openId === w.id ? "drop-shadow-[0_0_14px_rgba(255,220,120,0.95)]" : ""}`}
-                  aria-label="เปิดคำอธิษฐาน"
-                >
-                  <span className="h-3 w-0.5 bg-amber-200/70" />
-                  <Stocking color={s.color} style={s.style} />
-                  <span className="absolute -bottom-1 text-xs opacity-0 transition group-hover:opacity-100">
-                    ❤️ {w.cheers_count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+  return (
+    <>
+      <section className="panel rise-in absolute inset-x-2 bottom-2 top-[9.5rem] z-30 mx-auto flex max-w-4xl flex-col sm:inset-x-3 sm:bottom-24 sm:top-28">
+        <div className="panel-snow" />
+        <PanelHeader icon="🧦" title="ถุงเท้าคำอธิษฐาน" subtitle={`${wishes.length} คำอธิษฐานบนกำแพงนี้`} onClose={onClose}>
+          <button
+            onClick={() => {
+              setSeed(1 + Math.floor(Math.random() * 1e9));
+              setOpenId(null);
+            }}
+            className="btn btn-gold !px-3.5 !py-2 text-sm"
+          >
+            <Shuffle size={15} /> <span className="hidden sm:inline">สุ่มคำอธิษฐาน</span>
+            <span className="sm:hidden">สุ่ม</span>
+          </button>
+        </PanelHeader>
+
+        <div className="flex gap-1 px-4 pb-2">
+          {([["line", "🎄 ราวถุงเท้า"], ["grid", "🗂 ดูทั้งหมด"]] as const).map(([id, label]) => (
+            <button key={id} data-active={view === id} onClick={() => setView(id)} className="pill bg-white/10 !py-1.5 !text-xs">
+              {label}
+            </button>
+          ))}
         </div>
 
-        {/* wish card: paper note with tape */}
-        <div className="px-4 py-2">
-          {open ? (
-            <div key={open.id} className="paper rise-in">
-              <p className="whitespace-pre-wrap break-words text-lg leading-relaxed">“{open.message}”</p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold opacity-70">
-                  — {users[open.user_id]?.display_name ?? "ไม่ระบุชื่อ"}
-                </span>
-                <button
-                  onClick={() => cheer(open)}
-                  disabled={cheered.has(open.id)}
-                  className="btn btn-rose !px-4 !py-1.5 text-sm"
-                >
-                  Cheer ❤️ {open.cheers_count}
-                </button>
+        <div className="flex-1 overflow-y-auto [scrollbar-width:thin]">
+          {/* opened wish */}
+          {open && openDesign && (
+            <div className="px-4 pb-2 pt-1">
+              <div key={open.id} className="paper rise-in flex gap-3 sm:gap-4">
+                <div className="shrink-0">
+                  <StockingArt design={openDesign} width={92} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="whitespace-pre-wrap break-words text-lg leading-relaxed">“{open.message}”</p>
+                  {openDesign.hasPhoto && (
+                    <button onClick={() => openPhoto && setZoom(openPhoto)} className="polaroid mt-3 block" aria-label="ดูรูปใหญ่">
+                      {openPhoto ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={openPhoto} alt="รูปที่แนบ" className="h-28 w-auto max-w-full object-cover" />
+                      ) : (
+                        <span className="grid h-28 w-36 place-items-center text-sm opacity-60">กำลังโหลดรูป…</span>
+                      )}
+                    </button>
+                  )}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-semibold opacity-70">
+                      — {users[open.user_id]?.display_name ?? "ไม่ระบุชื่อ"}
+                      <span className="ml-2 text-xs font-normal opacity-70">{ago(open.created_at)}</span>
+                    </span>
+                    <button onClick={() => cheer(open)} disabled={cheered.has(open.id)} className="btn btn-rose !px-4 !py-1.5 text-sm">
+                      Cheer ❤️ {open.cheers_count}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
+          )}
+
+          {view === "line" ? (
+            <div className="relative px-4">
+              <div className="garland" />
+              <div className="-mt-2 flex gap-3 overflow-x-auto px-1 pb-3 pt-1 [scrollbar-width:none]">
+                {visible.length === 0 && (
+                  <p className="w-full py-8 text-center text-sm text-white/60">ยังไม่มีคำอธิษฐาน เป็นคนแรกเลย!</p>
+                )}
+                {visible.map((w) => {
+                  const active = bounce?.id === w.id;
+                  return (
+                    <button
+                      key={`${w.id}-${active ? bounce?.n : 0}`}
+                      onClick={() => pickWish(w)}
+                      className={`group relative flex shrink-0 origin-top flex-col items-center ${active ? "stocking-bounce" : "sway"} ${
+                        openId === w.id ? "drop-shadow-[0_0_14px_rgba(255,220,120,0.95)]" : ""
+                      }`}
+                      aria-label="เปิดคำอธิษฐาน"
+                    >
+                      <span className="h-3 w-0.5 bg-amber-200/70" />
+                      <StockingArt design={designFromWish(w)} width={78} />
+                      <span className="absolute -bottom-1 text-xs opacity-0 transition group-hover:opacity-100">❤️ {w.cheers_count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {!open && visible.length > 0 && (
+                <p className="py-3 text-center text-sm text-white/60">👆 แตะถุงเท้าเพื่ออ่านคำอธิษฐาน</p>
+              )}
+            </div>
           ) : (
-            <p className="py-4 text-center text-sm text-white/60">👆 แตะถุงเท้าเพื่ออ่านคำอธิษฐาน</p>
+            <div className="grid grid-cols-1 gap-3 px-4 pb-4 pt-1 sm:grid-cols-2">
+              {visible.length === 0 && (
+                <p className="col-span-full py-8 text-center text-sm text-white/60">ยังไม่มีคำอธิษฐาน เป็นคนแรกเลย!</p>
+              )}
+              {visible.map((w, i) => (
+                <button
+                  key={w.id}
+                  onClick={() => pickWish(w)}
+                  className={`frame rise-in flex gap-3 p-3 text-left ${openId === w.id ? "!ring-2 !ring-amber-300" : ""}`}
+                  style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
+                >
+                  <StockingArt design={designFromWish(w)} width={58} />
+                  <span className="min-w-0 flex-1">
+                    <span className="font-hand line-clamp-3 break-words text-sm leading-snug text-white/90">“{w.message}”</span>
+                    <span className="mt-1.5 block truncate text-xs text-white/60">
+                      {users[w.user_id]?.display_name ?? "ไม่ระบุชื่อ"} · {ago(w.created_at)} · ❤️ {w.cheers_count}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
           )}
         </div>
-      </div>
 
-      {/* compose */}
-      <div className="border-t border-white/10 bg-black/15 p-3 sm:p-4">
-        <textarea
-          value={msg}
-          onChange={(e) => setMsg(e.target.value)}
-          maxLength={280}
-          rows={2}
-          placeholder="เขียนคำอธิษฐานของคุณ…"
-          className="font-hand w-full resize-none rounded-2xl border-2 border-transparent bg-[#fff8e7] p-3 text-base text-[#4a2c17] outline-none transition focus:border-amber-300"
-        />
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex gap-1.5">
-            {STOCKING_COLORS.map((c) => (
-              <button
-                key={c}
-                onClick={() => setColor(c)}
-                aria-label={`สี ${c}`}
-                data-active={color === c}
-                className="swatch"
-                style={{ background: c }}
-              />
-            ))}
-          </div>
-          <div className="flex gap-1">
-            {STOCKING_STYLES.map((s) => (
-              <button key={s} onClick={() => setStyle(s)} data-active={style === s} className="pill bg-white/10 !py-1 !text-xs">
-                {{ plain: "เรียบ", stripe: "ลายทาง", dots: "ลายจุด" }[s]}
-              </button>
-            ))}
-          </div>
-          <span className="text-xs text-white/50">{msg.length}/280</span>
-          <button
-            onClick={submit}
-            disabled={!msg.trim() || sending || !synced}
-            className="btn btn-feed ml-auto !py-2"
-          >
-            แขวนถุงเท้า 🧦
+        <div className="border-t border-white/10 bg-black/15 p-3 sm:p-4">
+          <button onClick={() => setStudio(true)} disabled={!synced} className="btn btn-gold w-full justify-center !py-3">
+            🎨 ออกแบบถุงเท้า &amp; เขียนคำอธิษฐาน
           </button>
         </div>
-      </div>
-    </section>
+      </section>
+
+      {studio && <StockingStudio sending={sending} onClose={() => setStudio(false)} onSubmit={submit} />}
+
+      {zoom && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/80 p-4" onClick={() => setZoom(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={zoom} alt="รูปที่แนบ" className="polaroid max-h-[88dvh] max-w-full" />
+        </div>
+      )}
+    </>
   );
 }

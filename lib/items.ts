@@ -1,4 +1,4 @@
-import type { ItemType } from "./types";
+import type { ItemType, OrnFinish, OrnSize } from "./types";
 
 export const ORNAMENTS: { type: ItemType; label: string; emoji: string }[] = [
   { type: "bauble", label: "ลูกบอล", emoji: "🔴" },
@@ -6,7 +6,47 @@ export const ORNAMENTS: { type: ItemType; label: string; emoji: string }[] = [
   { type: "star", label: "ดาว", emoji: "⭐" },
   { type: "gift", label: "ของขวัญ", emoji: "🎁" },
   { type: "bell", label: "กระดิ่ง", emoji: "🔔" },
+  { type: "bow", label: "โบว์", emoji: "🎀" },
+  { type: "snowflake", label: "เกล็ดหิมะ", emoji: "❄️" },
+  { type: "pinecone", label: "ลูกสน", emoji: "🌰" },
+  { type: "gingerbread", label: "คุกกี้ขิง", emoji: "🍪" },
+  { type: "heart", label: "หัวใจ", emoji: "❤️" },
+  { type: "icicle", label: "น้ำแข็งย้อย", emoji: "🧊" },
+  { type: "angel", label: "นางฟ้า", emoji: "👼" },
+  { type: "candy", label: "ลูกอม", emoji: "🍬" },
+  { type: "snowman", label: "สโนว์แมน", emoji: "⛄" },
 ];
+
+export const SIZE_SCALE: Record<OrnSize, number> = { s: 0.75, m: 1, l: 1.4 };
+
+/**
+ * decorations.color is free text, so appearance rides along: "#hex|scale|finish|rotation".
+ * (scale may also be the legacy tokens s / m / l)
+ */
+export const packOrn = (color: string, size: OrnSize, finish: OrnFinish) =>
+  `${color}|${SIZE_SCALE[size].toFixed(2)}|${finish}|0`;
+export const packOrnFull = (o: { color: string; scale: number; finish: OrnFinish; rot: number }) =>
+  `${o.color}|${o.scale.toFixed(2)}|${o.finish}|${Math.round(o.rot)}`;
+export function parseOrn(raw: string): {
+  color: string;
+  size: OrnSize;
+  scale: number;
+  finish: OrnFinish;
+  rot: number;
+} {
+  const [c, s, f, r] = raw.split("|");
+  let scale = 1;
+  if (s === "s") scale = SIZE_SCALE.s;
+  else if (s === "l") scale = SIZE_SCALE.l;
+  else if (s && s !== "m" && !Number.isNaN(parseFloat(s))) scale = Math.min(3, Math.max(0.3, parseFloat(s)));
+  return {
+    color: c || "#e63946",
+    size: scale < 0.9 ? "s" : scale > 1.2 ? "l" : "m",
+    scale,
+    finish: (["g", "m", "t"].includes(f) ? f : "g") as OrnFinish,
+    rot: r ? parseFloat(r) || 0 : 0,
+  };
+}
 
 export const ornamentInfo = (t: ItemType) =>
   ORNAMENTS.find((o) => o.type === t) ?? ORNAMENTS[0];
