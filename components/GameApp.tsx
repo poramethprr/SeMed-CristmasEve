@@ -16,7 +16,7 @@ import {
 import Scene from "./scene/Scene";
 import type { Quality } from "./scene/Effects";
 import DevPanel from "./DevPanel";
-import { CountdownBadge, Gallery, NameModal, Toasts, WishesWall, glass } from "./Panels";
+import { CountdownBadge, Gallery, NameModal, Toasts, WishesWall } from "./Panels";
 import { useUserSession } from "@/hooks/useUserSession";
 import {
   useCheered,
@@ -33,7 +33,7 @@ import {
   getTimeOverrideActive,
   type EventPhase,
 } from "@/lib/eventTime";
-import { ORNAMENTS, ORNAMENT_COLORS, ornamentInfo } from "@/lib/items";
+import { ORNAMENTS, ORNAMENT_COLORS, PROP_MESSAGES, ornamentInfo } from "@/lib/items";
 import type {
   Atmosphere,
   CameraPresetName,
@@ -103,6 +103,9 @@ export default function GameApp() {
     return weak ? "low" : "high";
   });
   const [shakeNonce, setShakeNonce] = useState(0);
+  const [santaNonce, setSantaNonce] = useState(0);
+  const [dockOpen, setDockOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [fx, setFx] = useState<Fx>({ kind: "water", nonce: 0 });
   const [tool, setTool] = useState<Tool | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -344,6 +347,11 @@ export default function GameApp() {
         shakeNonce={shakeNonce}
         fx={fx}
         quality={quality}
+        santaNonce={santaNonce}
+        onSanta={() => {
+          push(PROP_MESSAGES.santa[Math.floor(Math.random() * PROP_MESSAGES.santa.length)]);
+          confetti({ particleCount: 60, spread: 80, origin: { y: 0.3 }, colors: ["#ff4d4d", "#ffd23f", "#ffffff"] });
+        }}
         fullGrown={tab === "personal" || tree?.type === "personal"}
         placing={placing}
         selectedId={selectedId}
@@ -357,28 +365,29 @@ export default function GameApp() {
       />
 
       {/* ---- top bar ---- */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-3 p-3 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="glass pointer-events-auto flex items-center gap-3 rounded-full py-2 pl-2.5 pr-5">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:gap-3 sm:p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="glass pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 sm:gap-3 sm:py-2 sm:pl-2.5 sm:pr-5">
             <span className="logo-orb">🎄</span>
-            <div className="leading-tight">
-              <div className="title-gradient text-lg font-extrabold tracking-wide">Christmas Event</div>
-              <div className="hidden text-xs text-white/80 sm:block">
+            <div className="min-w-0 leading-tight">
+              <div className="title-gradient truncate text-base font-extrabold tracking-wide sm:text-lg">Christmas Event</div>
+              <div className="truncate text-[11px] text-white/80 sm:text-xs">
                 <CountdownBadge />
               </div>
             </div>
           </div>
           <button
             onClick={() => setNameOpen(true)}
-            className="glass pill pointer-events-auto !py-1.5 !pl-1.5 !pr-4"
+            className="glass pill pointer-events-auto shrink-0 !py-1.5 !pl-1.5 !pr-2 sm:!pr-4"
+            aria-label="แก้ไขชื่อ"
           >
             <span className="avatar">{(displayName ?? "?").slice(0, 1).toUpperCase()}</span>
-            <span className="max-w-40 truncate">{displayName ?? "ตั้งชื่อ"}</span>
+            <span className="hidden max-w-40 truncate sm:inline">{displayName ?? "ตั้งชื่อ"}</span>
             <Pencil size={14} className="opacity-70" />
           </button>
         </div>
 
-        <nav className="glass pointer-events-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full p-1">
+        <nav className="glass pointer-events-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none]">
           {TABS.map((t) => (
             <button key={t.id} onClick={() => goTab(t.id)} data-active={tab === t.id} className="tab">
               {t.label}
@@ -386,7 +395,7 @@ export default function GameApp() {
           ))}
         </nav>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
           <span className="glass chip font-bold">{treeTitle}</span>
           {tree?.type === "community" && (
             <>
@@ -406,7 +415,7 @@ export default function GameApp() {
             </button>
           )}
           {phase === "CHRISTMAS_DAY" && (
-            <span className="merry chip font-extrabold">⭐ Merry Christmas! ต้นไม้โตเต็มที่แล้ว</span>
+            <span className="merry chip font-extrabold">⭐ Merry Christmas!</span>
           )}
           {tab === "personal" && !personalId && (
             <span className="chip text-white/80">กำลังเตรียมต้นไม้ของคุณ...</span>
@@ -416,11 +425,6 @@ export default function GameApp() {
               กลับต้นไม้รวม ✕
             </button>
           )}
-        </div>
-        <div className="pointer-events-auto sm:hidden">
-          <span className="glass chip">
-            <CountdownBadge />
-          </span>
         </div>
       </header>
 
@@ -449,7 +453,7 @@ export default function GameApp() {
 
       {/* ---- selected ornament card ---- */}
       {selected && (
-        <div className={`${glass} absolute bottom-40 left-3 z-30 w-64 rounded-2xl p-3`}>
+        <div className={`panel absolute bottom-44 left-2 z-30 w-64 max-w-[calc(100vw-1rem)] p-3 pt-5 sm:bottom-40 sm:left-3`}>
           <div className="flex items-start justify-between">
             <div>
               <div className="text-lg">
@@ -489,47 +493,76 @@ export default function GameApp() {
       )}
 
       {/* ---- bottom controls ---- */}
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-3 sm:p-4">
+      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:gap-3 sm:p-4">
         {canEdit && (
-          <div className="glass rise-in pointer-events-auto flex max-w-full items-center gap-3 overflow-x-auto rounded-3xl px-3 pb-2 pt-3">
-            <div className="flex gap-1.5">
-              {ORNAMENTS.map((o) => (
-                <button
-                  key={o.type}
-                  title={o.label}
-                  data-active={tool?.type === o.type}
-                  onClick={() =>
-                    setTool((t) => (t?.type === o.type ? null : { type: o.type, color: t?.color ?? ORNAMENT_COLORS[0] }))
-                  }
-                  className="dock-item"
-                >
-                  <span className="dock-emoji">{o.emoji}</span>
-                  {o.label}
-                </button>
-              ))}
-            </div>
-            <div className="hidden h-10 w-px bg-white/20 sm:block" />
-            <div className="flex flex-col items-start gap-1">
+          <>
+            {/* phones: collapsed into one tidy button */}
+            <button
+              onClick={() => setDockOpen((o) => !o)}
+              className="glass pill pointer-events-auto sm:!hidden"
+              data-active={dockOpen}
+            >
+              {tool ? (
+                <>
+                  {ORNAMENTS.find((o) => o.type === tool.type)?.emoji} แตะต้นไม้เพื่อแขวน ·{" "}
+                  <span
+                    role="button"
+                    className="underline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setTool(null);
+                    }}
+                  >
+                    ยกเลิก
+                  </span>
+                </>
+              ) : (
+                <>🎁 ของประดับ {dockOpen ? "▾" : "▴"}</>
+              )}
+            </button>
+            <div
+              className={`${dockOpen ? "flex" : "hidden"} glass rise-in pointer-events-auto max-w-full items-center gap-3 overflow-x-auto rounded-3xl px-3 pb-2 pt-3 [scrollbar-width:none] sm:flex`}
+            >
               <div className="flex gap-1.5">
-                {ORNAMENT_COLORS.map((c) => (
+                {ORNAMENTS.map((o) => (
                   <button
-                    key={c}
-                    aria-label={`สี ${c}`}
-                    data-active={tool?.color === c}
-                    onClick={() => setTool((t) => ({ type: t?.type ?? "bauble", color: c }))}
-                    className="swatch"
-                    style={{ background: c }}
-                  />
+                    key={o.type}
+                    title={o.label}
+                    data-active={tool?.type === o.type}
+                    onClick={() => {
+                      setTool((t) => (t?.type === o.type ? null : { type: o.type, color: t?.color ?? ORNAMENT_COLORS[0] }));
+                      setDockOpen(false);
+                    }}
+                    className="dock-item"
+                  >
+                    <span className="dock-emoji">{o.emoji}</span>
+                    {o.label}
+                  </button>
                 ))}
               </div>
-              <span className="whitespace-nowrap text-xs text-white/75">
-                {tool ? "👆 แตะที่ต้นไม้เพื่อแขวน" : "เลือกของประดับ แล้วแตะที่ต้นไม้"}
-              </span>
+              <div className="hidden h-10 w-px bg-white/20 sm:block" />
+              <div className="flex flex-col items-start gap-1">
+                <div className="flex gap-1.5">
+                  {ORNAMENT_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      aria-label={`สี ${c}`}
+                      data-active={tool?.color === c}
+                      onClick={() => setTool((t) => ({ type: t?.type ?? "bauble", color: c }))}
+                      className="swatch"
+                      style={{ background: c }}
+                    />
+                  ))}
+                </div>
+                <span className="hidden whitespace-nowrap text-xs text-white/75 sm:block">
+                  {tool ? "👆 แตะที่ต้นไม้เพื่อแขวน" : "เลือกของประดับ แล้วแตะที่ต้นไม้"}
+                </span>
+              </div>
             </div>
-          </div>
+          </>
         )}
 
-        <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2.5">
+        <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2 sm:gap-2.5">
           {showCare && (
             <>
               <button
@@ -551,11 +584,23 @@ export default function GameApp() {
             </>
           )}
           <button onClick={() => setShakeNonce((n) => n + 1)} className="btn btn-shake">
-            <Waves size={18} /> เขย่าต้นไม้
+            <Waves size={18} /> เขย่า
+          </button>
+          <button onClick={() => setSantaNonce((n) => n + 1)} className="btn btn-santa">
+            🎅 เรียกซานต้า
           </button>
         </div>
 
-        <div className="glass pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-3xl p-1.5 sm:rounded-full">
+        <button
+          onClick={() => setMoreOpen((o) => !o)}
+          className="glass pill pointer-events-auto sm:!hidden"
+          data-active={moreOpen}
+        >
+          ⚙️ ตั้งค่า / มุมกล้อง {moreOpen ? "▾" : "▴"}
+        </button>
+        <div
+          className={`${moreOpen ? "flex" : "hidden"} glass pointer-events-auto max-w-full flex-wrap items-center justify-center gap-1 rounded-3xl p-1.5 sm:flex sm:rounded-full`}
+        >
           <button
             onClick={() => setLightMode((m) => LIGHT_CYCLE[(LIGHT_CYCLE.indexOf(m) + 1) % LIGHT_CYCLE.length])}
             data-active={lightMode !== "off"}
@@ -597,7 +642,7 @@ export default function GameApp() {
         </div>
 
         {showCare && !canCare && (
-          <p className="glass pointer-events-none rounded-full px-4 py-1.5 text-xs">
+          <p className="glass pointer-events-none max-w-full rounded-full px-4 py-1.5 text-center text-xs">
             🔒 {PRE_EVENT_WATER_HINT} — ตอนนี้แต่งต้นไม้และเขียนคำอธิษฐานได้เลย!
           </p>
         )}

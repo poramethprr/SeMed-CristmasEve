@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Sparkles } from "@react-three/drei";
 import * as THREE from "three";
 import { makeSpriteTexture } from "@/lib/sprites";
+import { GiftBox, Interactive } from "./Interactive";
+import { Elf, Reindeer } from "./Characters";
+import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
 import { PROP_MESSAGES } from "@/lib/items";
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -128,74 +130,6 @@ export function Falling({
 }
 
 // ---- Interactive props -------------------------------------------------
-function Interactive({
-  position,
-  sparkle = "#ffd166",
-  onActivate,
-  children,
-}: {
-  position: [number, number, number];
-  sparkle?: string;
-  onActivate: () => void;
-  children: ReactNode;
-}) {
-  const bounce = useRef<THREE.Group>(null);
-  const spark = useRef<THREE.Group>(null);
-  const t = useRef(0);
-  useFrame((_, dt) => {
-    t.current = Math.max(0, t.current - dt * 1.3);
-    const k = t.current;
-    if (bounce.current) {
-      bounce.current.position.y = Math.abs(Math.sin((1 - k) * Math.PI * 3)) * 0.45 * k;
-      const sq = 1 + Math.sin((1 - k) * Math.PI * 6) * 0.1 * k;
-      bounce.current.scale.set(sq, 2 - sq, sq);
-    }
-    if (spark.current) spark.current.visible = k > 0.05;
-  });
-  return (
-    <group position={position}>
-      <group
-        ref={bounce}
-        onClick={(e) => {
-          e.stopPropagation();
-          t.current = 1;
-          onActivate();
-        }}
-        onPointerOver={() => (document.body.style.cursor = "pointer")}
-        onPointerOut={() => (document.body.style.cursor = "")}
-      >
-        {children}
-      </group>
-      <group ref={spark} visible={false} position={[0, 0.8, 0]}>
-        <Sparkles count={24} scale={[1.8, 1.8, 1.8]} size={7} speed={1.8} color={sparkle} />
-      </group>
-    </group>
-  );
-}
-
-function GiftBox({ color, ribbon, s = 1 }: { color: string; ribbon: string; s?: number }) {
-  return (
-    <group scale={s}>
-      <mesh position={[0, 0.3, 0]}>
-        <boxGeometry args={[0.6, 0.6, 0.6]} />
-        <meshStandardMaterial color={color} flatShading />
-      </mesh>
-      <mesh position={[0, 0.3, 0]}>
-        <boxGeometry args={[0.64, 0.1, 0.64]} />
-        <meshStandardMaterial color={ribbon} />
-      </mesh>
-      <mesh position={[0, 0.3, 0]}>
-        <boxGeometry args={[0.1, 0.64, 0.64]} />
-        <meshStandardMaterial color={ribbon} />
-      </mesh>
-      <mesh position={[0, 0.68, 0]}>
-        <octahedronGeometry args={[0.12]} />
-        <meshStandardMaterial color={ribbon} />
-      </mesh>
-    </group>
-  );
-}
-
 function Snowman() {
   return (
     <group>
@@ -322,21 +256,37 @@ export function SceneProps({
   onMessage: (m: string) => void;
   onOpenWishes: () => void;
 }) {
+  const say = (k: keyof typeof PROP_MESSAGES) => () => onMessage(pick(PROP_MESSAGES[k]));
   return (
     <>
-      <Interactive position={[1.9, 0, 2.2]} sparkle="#ff7eb6" onActivate={() => onMessage(pick(PROP_MESSAGES.gift))}>
+      {/* gifts around the tree */}
+      <Interactive position={[1.9, 0, 2.2]} sparkle="#ff7eb6" onActivate={say("gift")}>
         <GiftBox color="#d62828" ribbon="#ffd166" />
       </Interactive>
-      <Interactive position={[1.2, 0, 2.9]} sparkle="#4cc9f0" onActivate={() => onMessage(pick(PROP_MESSAGES.gift))}>
+      <Interactive position={[1.2, 0, 2.9]} sparkle="#4cc9f0" onActivate={say("gift")}>
         <GiftBox color="#2a9d8f" ribbon="#ffffff" s={0.75} />
       </Interactive>
-      <Interactive position={[-1.8, 0, 2.5]} sparkle="#ffd166" onActivate={() => onMessage(pick(PROP_MESSAGES.gift))}>
+      <Interactive position={[-1.8, 0, 2.5]} sparkle="#ffd166" onActivate={say("gift")}>
         <GiftBox color="#3a86ff" ribbon="#ff7eb6" s={0.9} />
       </Interactive>
-      <Interactive position={[4.6, 0, 0.5]} sparkle="#ffffff" onActivate={() => onMessage(pick(PROP_MESSAGES.snowman))}>
+      <Interactive position={[0.4, 0, 3.3]} sparkle="#b388eb" onActivate={say("gift")}>
+        <GiftBox color="#8338ec" ribbon="#ffd166" s={0.6} />
+      </Interactive>
+      <Interactive position={[-0.6, 0, 3.0]} sparkle="#ffffff" onActivate={say("gift")}>
+        <GiftBox color="#f4a261" ribbon="#d62828" s={0.7} />
+      </Interactive>
+
+      {/* snowman family */}
+      <Interactive position={[4.6, 0, 0.5]} sparkle="#ffffff" onActivate={say("snowman")}>
         <Snowman />
       </Interactive>
-      <Interactive position={[-3.6, 0, 2.6]} sparkle="#ff9a3c" onActivate={() => onMessage(pick(PROP_MESSAGES.fire))}>
+      <Interactive position={[5.8, 0, 1.4]} sparkle="#ffffff" onActivate={say("snowman")}>
+        <group scale={0.62}>
+          <Snowman />
+        </group>
+      </Interactive>
+
+      <Interactive position={[-3.6, 0, 2.6]} sparkle="#ff9a3c" onActivate={say("fire")}>
         <Campfire />
       </Interactive>
       <group position={[-6.5, 0, 2.5]}>
@@ -344,6 +294,39 @@ export function SceneProps({
           <Mantel />
         </Interactive>
       </group>
+      <Interactive position={[-5.2, 0, 3.8]} sparkle="#ff7eb6" onActivate={say("gift")}>
+        <GiftBox color="#ff7eb6" ribbon="#ffffff" s={0.65} />
+      </Interactive>
+      <Interactive position={[-7.8, 0, 3.6]} sparkle="#4cc9f0" onActivate={say("gift")}>
+        <GiftBox color="#4cc9f0" ribbon="#d62828" s={0.8} />
+      </Interactive>
+
+      {/* village */}
+      <group position={[9, 0, -7]} rotation={[0, -0.45, 0]} scale={1.3}>
+        <Cabin onActivate={say("cabin")} />
+      </group>
+      <group position={[-8.5, 0, -6]}>
+        <Pond />
+      </group>
+      <Interactive position={[6.5, 0, -3.4]} sparkle="#ffd166" onActivate={say("reindeer")}>
+        <group rotation={[0, -2.3, 0]}>
+          <Reindeer nose phase={1} />
+        </group>
+      </Interactive>
+      <Interactive position={[-6, 0, -4]} sparkle="#ffd166" onActivate={say("reindeer")}>
+        <group rotation={[0, 0.8, 0]} scale={0.85}>
+          <Reindeer phase={3} />
+        </group>
+      </Interactive>
+      <CandyCanes />
+      <StringLights />
+      <MiniTrees />
+
+      {/* elves */}
+      <Elf mode="walk" suit="#1f9d55" hat="#d62828" center={[0, 0, -0.5]} radius={3.4} speed={0.38} onTalk={say("elf")} />
+      <Elf mode="walk" gift suit="#d62828" hat="#1f9d55" center={[5, 0, 3]} radius={1.6} speed={-0.5} phase={0.4} onTalk={say("elf")} />
+      <Elf mode="wave" suit="#2563eb" hat="#fde047" center={[-5.2, 0, 4.2]} onTalk={say("elf")} />
+      <Elf mode="dance" suit="#c026d3" hat="#22c55e" center={[-2.4, 0, 3.6]} phase={0.7} onTalk={say("elf")} />
     </>
   );
 }

@@ -114,7 +114,7 @@ export default function DevPanel({ onTimeChange }: { onTimeChange: () => void })
       </button>
 
       {open && (
-        <div className={`${glass} fixed bottom-12 left-2 z-[60] w-80 max-w-[calc(100vw-1rem)] rounded-2xl p-4`}>
+        <div className="panel fixed bottom-12 left-2 z-[60] w-80 max-w-[calc(100vw-1rem)] p-4 pt-6">
           <div className="mb-2 flex items-center justify-between">
             <b>🛠 โหมด Dev</b>
             <button onClick={() => setOpen(false)} aria-label="ปิด">

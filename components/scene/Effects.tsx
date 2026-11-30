@@ -9,42 +9,91 @@ import { makeSpriteTexture } from "@/lib/sprites";
 
 export type Quality = "high" | "low";
 
-// ---- Aurora (shader curtains) -----------------------------------------
+// ---- Sky dome + wrap-around aurora ------------------------------------
+const SKY_VERT = /* glsl */ `
+varying vec3 vPos;
+void main() {
+  vPos = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+const SKY_FRAG = /* glsl */ `
+varying vec3 vPos;
+uniform vec3 uTop;
+uniform vec3 uHorizon;
+void main() {
+  float h = clamp(normalize(vPos).y, 0.0, 1.0);
+  vec3 col = mix(uHorizon, uTop, pow(h, 0.55));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+function SkyDome({ top, horizon }: { top: string; horizon: string }) {
+  const uniforms = useMemo(
+    () => ({ uTop: { value: new THREE.Color(top) }, uHorizon: { value: new THREE.Color(horizon) } }),
+    [top, horizon],
+  );
+  return (
+    <mesh renderOrder={-10}>
+      <sphereGeometry args={[110, 32, 20]} />
+      <shaderMaterial
+        vertexShader={SKY_VERT}
+        fragmentShader={SKY_FRAG}
+        uniforms={uniforms}
+        side={THREE.BackSide}
+        depthWrite={false}
+        fog={false}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
 const AURORA_VERT = /* glsl */ `
 varying vec2 vUv;
-uniform float uTime;
 void main() {
   vUv = uv;
-  vec3 p = position;
-  p.y += sin(p.x * 0.25 + uTime * 0.6) * 1.2 + sin(p.x * 0.11 - uTime * 0.35) * 0.9;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const AURORA_FRAG = /* glsl */ `
 varying vec2 vUv;
 uniform float uTime;
 uniform vec3 uA;
 uniform vec3 uB;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
 void main() {
-  float curtain = 0.5 + 0.5 * sin(vUv.x * 22.0 + uTime * 0.8 + sin(vUv.x * 7.0 + uTime * 0.3) * 2.2);
-  float curtain2 = 0.5 + 0.5 * sin(vUv.x * 9.0 - uTime * 0.5);
-  float fade = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.5, 1.0, vUv.y));
-  float a = (curtain * 0.7 + curtain2 * 0.3) * fade;
-  vec3 col = mix(uA, uB, vUv.y);
-  gl_FragColor = vec4(col * a * 2.2, a * 0.85);
+  float u = vUv.x;
+  float v = vUv.y;
+  // slowly drifting lower edge of the curtain
+  float wave = noise(vec2(u * 12.0 + uTime * 0.18, uTime * 0.15)) * 0.32;
+  float env = smoothstep(0.06 + wave * 0.6, 0.34 + wave, v) * (1.0 - smoothstep(0.7 + wave * 0.5, 1.0, v));
+  // vertical light rays
+  float rays = pow(noise(vec2(u * 160.0, uTime * 0.5)), 1.4);
+  float streak = 0.5 + 0.5 * sin(u * 70.0 + noise(vec2(u * 7.0, uTime * 0.3)) * 7.0);
+  float pulse = 0.55 + 0.45 * noise(vec2(u * 5.0 - uTime * 0.25, 7.0));
+  float edge = smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(0.93, 1.0, u));
+  float a = env * (0.3 + 0.7 * rays * streak) * pulse * edge;
+  vec3 col = mix(uA, uB, smoothstep(0.25, 1.0, v));
+  gl_FragColor = vec4(col * a * 3.2, a);
 }`;
 
-function AuroraCurtain({
+function AuroraBand({
   a,
   b,
-  y,
-  z,
+  radius,
+  height,
   speed,
+  y = 0,
 }: {
   a: string;
   b: string;
-  y: number;
-  z: number;
+  radius: number;
+  height: number;
   speed: number;
+  y?: number;
 }) {
   const mat = useRef<THREE.ShaderMaterial>(null);
   const uniforms = useMemo(
@@ -58,9 +107,11 @@ function AuroraCurtain({
   useFrame(({ clock }) => {
     if (mat.current) mat.current.uniforms.uTime.value = clock.elapsedTime * speed;
   });
+  // a ~300 degree wall wrapped around the scene, opening toward the camera
+  const span = 5.2;
   return (
-    <mesh position={[0, y, z]}>
-      <planeGeometry args={[90, 16, 80, 1]} />
+    <mesh position={[0, height / 2 - 8 + y, 0]} renderOrder={-5}>
+      <cylinderGeometry args={[radius, radius, height, 200, 1, true, Math.PI - span / 2, span]} />
       <shaderMaterial
         ref={mat}
         vertexShader={AURORA_VERT}
@@ -80,9 +131,9 @@ function AuroraCurtain({
 function Aurora() {
   return (
     <group>
-      <AuroraCurtain a="#2bff9a" b="#7a5cff" y={16} z={-34} speed={1} />
-      <AuroraCurtain a="#35d6ff" b="#ff5de0" y={19} z={-40} speed={0.7} />
-      <AuroraCurtain a="#7dffb0" b="#2d6bff" y={14} z={-30} speed={1.3} />
+      <AuroraBand a="#2bff9a" b="#8a5cff" radius={62} height={44} speed={1} />
+      <AuroraBand a="#35e0ff" b="#ff4fd8" radius={55} height={36} speed={0.7} y={2} />
+      <AuroraBand a="#9dffb0" b="#2d6bff" radius={70} height={50} speed={1.3} y={-1} />
     </group>
   );
 }
@@ -281,8 +332,8 @@ export function AtmosphereRig({
 }) {
   const cfg = {
     day: { bg: "#bfe3ff", fogFar: 38, amb: 0.9, ambC: "#ffffff", dir: 2.0, dirC: "#fff1d6", env: 0.8 },
-    night: { bg: "#150f2e", fogFar: 34, amb: 0.4, ambC: "#8a8fe8", dir: 0.7, dirC: "#9bb0ff", env: 0.55 },
-    aurora: { bg: "#040b1f", fogFar: 42, amb: 0.35, ambC: "#6fe0d0", dir: 0.6, dirC: "#a9c4ff", env: 0.5 },
+    night: { bg: "#150f2e", fogFar: 62, amb: 0.4, ambC: "#8a8fe8", dir: 0.7, dirC: "#9bb0ff", env: 0.55 },
+    aurora: { bg: "#040b1f", fogFar: 72, amb: 0.35, ambC: "#6fe0d0", dir: 0.6, dirC: "#a9c4ff", env: 0.5 },
   }[mode];
   const night = mode !== "day";
   return (
@@ -311,6 +362,8 @@ export function AtmosphereRig({
         <Lightformer form="rect" intensity={2} position={[8, 3, -4]} rotation-y={-Math.PI / 2} scale={[10, 6, 1]} color={night ? "#5fd0ff" : "#ffe9c4"} />
         <Lightformer form="circle" intensity={3} position={[0, 2, 9]} scale={6} color="#ffd9a0" />
       </Environment>
+      {mode === "night" && <SkyDome top="#07041a" horizon="#2c2266" />}
+      {mode === "aurora" && <SkyDome top="#030818" horizon="#0c4a5e" />}
       {night && (
         <>
           <Stars radius={80} depth={40} count={2600} factor={5} saturation={0.4} fade speed={1.2} />

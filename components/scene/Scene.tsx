@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { ChristmasTree } from "./Tree";
 import { Falling, Ground, SceneProps } from "./World";
+import { SantaFlight } from "./Characters";
 import { AtmosphereRig, Fireworks, GroundSparkles, Lanterns, type Quality } from "./Effects";
 import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
@@ -20,8 +21,8 @@ import type {
 } from "@/lib/types";
 
 const PRESETS: Record<CameraPresetName, { pos: [number, number, number]; look: [number, number, number] }> = {
-  overview: { pos: [0, 5, 14], look: [0, 2.1, 0] },
-  reset: { pos: [0, 5, 14], look: [0, 2.1, 0] },
+  overview: { pos: [0, 4.4, 15], look: [0, 1.0, 0] },
+  reset: { pos: [0, 4.4, 15], look: [0, 1.0, 0] },
   tree: { pos: [0, 3.6, 6], look: [0, 3, 0] },
   wishes: { pos: [-6.5, 2.4, 8.5], look: [-6.5, 1.5, 2.5] },
 };
@@ -29,11 +30,17 @@ const PRESETS: Record<CameraPresetName, { pos: [number, number, number]; look: [
 function CameraRig({ preset }: { preset: { name: CameraPresetName; nonce: number } }) {
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const goal = useRef<{ pos: THREE.Vector3; look: THREE.Vector3 } | null>(null);
+  // on tall/narrow screens (phones) pull the camera back so the tree still fits
+  const aspect = useThree((st) => st.size.width / st.size.height);
+  const pull = aspect < 1.2 ? Math.min(1.55, 1 + (1.2 - aspect) * 0.8) : 1;
 
   useEffect(() => {
     const p = PRESETS[preset.name];
-    goal.current = { pos: new THREE.Vector3(...p.pos), look: new THREE.Vector3(...p.look) };
-  }, [preset]);
+    const look = new THREE.Vector3(...p.look);
+    const pos = new THREE.Vector3(...p.pos);
+    pos.sub(look).multiplyScalar(pull).add(look);
+    goal.current = { pos, look };
+  }, [preset, pull]);
 
   useFrame(({ camera }, dt) => {
     const g = goal.current;
@@ -54,7 +61,7 @@ function CameraRig({ preset }: { preset: { name: CameraPresetName; nonce: number
       enableDamping
       dampingFactor={0.08}
       minDistance={3}
-      maxDistance={22}
+      maxDistance={34}
       maxPolarAngle={Math.PI / 2.05}
       // user input cancels a running preset animation
       onStart={() => (goal.current = null)}
@@ -74,6 +81,8 @@ export interface SceneProps {
   /** personal trees are always full-grown (no watering) */
   fullGrown: boolean;
   quality: Quality;
+  santaNonce: number;
+  onSanta: () => void;
   placing: boolean;
   selectedId: string | null;
   onTreeClick: (p: [number, number, number]) => void;
@@ -115,6 +124,7 @@ export default function Scene(props: SceneProps) {
         onTreeClick={props.onTreeClick}
         onSelectDeco={props.onSelectDeco}
       />
+      <SantaFlight nonce={props.santaNonce} onClick={props.onSanta} />
       <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} />
       <CameraRig preset={props.preset} />
       {props.quality === "high" && (
