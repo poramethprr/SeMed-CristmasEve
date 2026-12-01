@@ -19,7 +19,7 @@ export const FULL_GROWTH_START = new Date("2026-12-24T00:00:00+07:00");
 export type EventPhase = "PRE_EVENT" | "GROWING_PHASE" | "CHRISTMAS_DAY";
 
 /** Effort (water = 1, fertilizer = 1.5) needed for the tree to reach full size on its own. */
-export const ACTIONS_FOR_FULL = 120;
+export const ACTIONS_FOR_FULL = 2400;
 
 export const PRE_EVENT_WATER_HINT = "เริ่มรดน้ำได้วันที่ 1 ธ.ค. 2569";
 

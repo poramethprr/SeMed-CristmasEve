@@ -86,6 +86,8 @@ const GARLAND_OPTIONS: { id: GarlandMode; label: string }[] = [
   { id: "red", label: "แดง" },
 ];
 
+const bkkToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+
 function usePhase(): [EventPhase, () => void] {
   const [p, setP] = useState<EventPhase>(() => getEventPhase());
   useEffect(() => {
@@ -136,6 +138,12 @@ export default function GameApp() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [careDone, setCareDone] = useState<{ water?: string; fertilize?: string }>({});
+  const [todayKey, setTodayKey] = useState(bkkToday);
+  useEffect(() => {
+    const i = setInterval(() => setTodayKey(bkkToday()), 60000);
+    return () => clearInterval(i);
+  }, []);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const toastId = useRef(0);
 
@@ -247,11 +255,19 @@ export default function GameApp() {
     frame();
   }, [phase]);
 
+  // once per kind per person per day (Thailand time); Dev mode is exempt
+  const bkkDay = (iso?: string | null) => (iso ? new Date(new Date(iso).getTime() + 7 * 3600e3).toISOString().slice(0, 10) : "");
+  const me = userId ? users[userId] : undefined;
+  const devOn = getTimeOverrideActive();
+  const wateredToday = !devOn && (bkkDay(me?.last_watered_at) === todayKey || careDone.water === todayKey);
+  const fedToday = !devOn && (bkkDay(me?.last_fertilized_at) === todayKey || careDone.fertilize === todayKey);
+
   // ---- actions ----
   async function care(kind: "water" | "fertilize") {
     const sb = getSupabase();
     if (!sb || !tree || !userId || busy || !canEdit) return;
     if (!canCare) return push(PRE_EVENT_WATER_HINT);
+    if (kind === "water" ? wateredToday : fedToday) return push(kind === "water" ? "วันนี้คุณรดน้ำไปแล้ว พรุ่งนี้มารดน้ำใหม่นะ 💧" : "วันนี้คุณใส่ปุ๋ยไปแล้ว พรุ่งนี้มาใส่ใหม่นะ 🌱");
     setBusy(true);
     const { data, error } = await sb.rpc("care_for_tree", {
       p_tree_id: tree.id,
@@ -262,6 +278,7 @@ export default function GameApp() {
     setTimeout(() => setBusy(false), 900);
     if (error) return push(error.message);
     setTree(data as DbTree);
+    setCareDone((c) => ({ ...c, [kind]: todayKey }));
     setFx((f) => ({ kind, nonce: f.nonce + 1 }));
     confetti({
       particleCount: phase === "CHRISTMAS_DAY" ? 90 : 30,
@@ -745,19 +762,19 @@ export default function GameApp() {
             <>
               <button
                 onClick={() => care("water")}
-                disabled={!canEdit || busy}
-                title={!canCare ? PRE_EVENT_WATER_HINT : undefined}
+                disabled={!canEdit || busy || wateredToday}
+                title={!canCare ? PRE_EVENT_WATER_HINT : wateredToday ? "วันนี้รดน้ำแล้ว พรุ่งนี้มาใหม่นะ" : undefined}
                 className="btn btn-water"
               >
-                <Droplets size={18} /> รดน้ำ
+                <Droplets size={18} /> {wateredToday ? "รดน้ำแล้ววันนี้ ✓" : "รดน้ำ"}
               </button>
               <button
                 onClick={() => care("fertilize")}
-                disabled={!canEdit || busy}
-                title={!canCare ? PRE_EVENT_WATER_HINT : undefined}
+                disabled={!canEdit || busy || fedToday}
+                title={!canCare ? PRE_EVENT_WATER_HINT : fedToday ? "วันนี้ใส่ปุ๋ยแล้ว พรุ่งนี้มาใหม่นะ" : undefined}
                 className="btn btn-feed"
               >
-                <Sprout size={18} /> ใส่ปุ๋ย
+                <Sprout size={18} /> {fedToday ? "ใส่ปุ๋ยแล้ววันนี้ ✓" : "ใส่ปุ๋ย"}
               </button>
             </>
           )}
