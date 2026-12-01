@@ -152,6 +152,41 @@ const SKIN = "#ffd7b5";
 // ---- Elf ---------------------------------------------------------------
 export type ElfMode = "walk" | "dance" | "wave";
 
+/** the elf's floppy hat: a smooth bent cone made of overlapping segments, ending in a fur bobble */
+const FUR_WHITE = "#fbfbf6";
+const HAT_PTS = Array.from({ length: 7 }, (_, i) => {
+  const t = i / 6;
+  return { x: 0.012 + 0.3 * t * t, y: 0.12 + 0.46 * t - 0.12 * t * t, r: 0.152 * (1 - t) + 0.012 };
+});
+function ElfHatTip({ hat }: { hat: string }) {
+  return (
+    <group>
+      {HAT_PTS.slice(0, -1).map((p, i) => {
+        const q = HAT_PTS[i + 1];
+        const dx = q.x - p.x;
+        const dy = q.y - p.y;
+        const len = Math.hypot(dx, dy);
+        return (
+          <mesh key={i} position={[(p.x + q.x) / 2, (p.y + q.y) / 2, 0]} rotation={[0, 0, -Math.atan2(dx, dy)]} castShadow>
+            <cylinderGeometry args={[q.r, p.r, len * 1.04, 20]} />
+            <meshStandardMaterial color={hat} roughness={0.85} />
+          </mesh>
+        );
+      })}
+      {HAT_PTS.slice(1, -1).map((p, i) => (
+        <mesh key={`j${i}`} position={[p.x, p.y, 0]}>
+          <sphereGeometry args={[p.r, 16, 12]} />
+          <meshStandardMaterial color={hat} roughness={0.85} />
+        </mesh>
+      ))}
+      <mesh position={[HAT_PTS[6].x + 0.01, HAT_PTS[6].y - 0.02, 0]}>
+        <sphereGeometry args={[0.058, 18, 14]} />
+        <meshStandardMaterial color={FUR_WHITE} roughness={1} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Elf({
   suit,
   hat,
@@ -591,18 +626,7 @@ export function Elf({
               <torusGeometry args={[0.15, 0.045, 12, 28]} />
               <meshStandardMaterial color={FUR} roughness={1} />
             </mesh>
-            <mesh position={[0.02, 0.33, -0.01]} rotation={[0, 0, -0.18]} castShadow>
-              <coneGeometry args={[0.16, 0.5, 24]} />
-              <meshStandardMaterial color={hat} roughness={0.85} />
-            </mesh>
-            <mesh position={[0.1, 0.52, -0.01]} rotation={[0, 0, -1.05]}>
-              <coneGeometry args={[0.07, 0.24, 16]} />
-              <meshStandardMaterial color={hat} roughness={0.85} />
-            </mesh>
-            <mesh position={[0.2, 0.55, -0.01]}>
-              <sphereGeometry args={[0.055, 18, 14]} />
-              <meshStandardMaterial color={FUR} roughness={1} />
-            </mesh>
+            <ElfHatTip hat={hat} />
           </group>
           {gift && (
             <group position={[0, 0.72, 0.33]}>
