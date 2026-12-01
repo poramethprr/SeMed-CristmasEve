@@ -815,6 +815,192 @@ function sleighShape() {
   return s;
 }
 
+/** Santa himself: jolly, bearded, waving — with a head that turns toward whoever is watching. Faces +x. */
+export function SantaFigure() {
+  const head = useRef<THREE.Group>(null);
+  const wave = useRef<THREE.Group>(null);
+  const belly = useRef<THREE.Group>(null);
+  const fur = useMemo(() => {
+    const t = makeFurTexture().clone();
+    t.repeat.set(2, 2);
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (head.current) {
+      head.current.rotation.y = -0.85 + Math.sin(t * 0.7) * 0.25; // looks out at the village
+      head.current.rotation.z = Math.sin(t * 1.3) * 0.05;
+    }
+    if (wave.current) wave.current.rotation.x = -2.35 + Math.sin(t * 7) * 0.38;
+    if (belly.current) belly.current.scale.set(1, 1 + Math.sin(t * 2.2) * 0.02, 1 + Math.sin(t * 2.2) * 0.03);
+  });
+  const red = <meshStandardMaterial color="#d3122a" roughness={0.8} />;
+  const white = <meshStandardMaterial color="#fbfbf7" map={fur} roughness={1} />;
+  const black = <meshStandardMaterial color="#17120f" roughness={0.45} />;
+  const skin = <meshStandardMaterial color={SKIN} roughness={0.7} />;
+
+  const arm = () => (
+    <>
+      <mesh position={[0, -0.2, 0]} castShadow>
+        <capsuleGeometry args={[0.085, 0.24, 6, 14]} />
+        {red}
+      </mesh>
+      <mesh position={[0, -0.42, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.085, 0.04, 10, 18]} />
+        {white}
+      </mesh>
+      <mesh position={[0, -0.5, 0]} castShadow>
+        <sphereGeometry args={[0.078, 16, 12]} />
+        {black}
+      </mesh>
+    </>
+  );
+
+  return (
+    <group position={[0.2, 0.72, 0]}>
+      {/* jolly round coat */}
+      <group ref={belly} position={[0, 0.34, 0]}>
+        <mesh scale={[1, 1.12, 1]} castShadow>
+          <sphereGeometry args={[0.4, 32, 24]} />
+          {red}
+        </mesh>
+        <mesh position={[0.14, -0.04, 0]} scale={[1, 0.95, 1.05]} castShadow>
+          <sphereGeometry args={[0.34, 28, 20]} />
+          {red}
+        </mesh>
+        {/* white fur down the front, buttons, hem */}
+        <mesh position={[0.43, -0.02, 0]} scale={[0.35, 1.55, 0.5]}>
+          <sphereGeometry args={[0.2, 18, 14]} />
+          {white}
+        </mesh>
+        {[0.15, -0.02, -0.18].map((y) => (
+          <mesh key={y} position={[0.5 - Math.abs(y) * 0.1, y, 0]}>
+            <sphereGeometry args={[0.03, 10, 8]} />
+            {black}
+          </mesh>
+        ))}
+        <mesh position={[0, -0.3, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.38, 0.06, 12, 32]} />
+          {white}
+        </mesh>
+        {/* belt + gold buckle */}
+        <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 1]}>
+          <torusGeometry args={[0.4, 0.05, 10, 32]} />
+          {black}
+        </mesh>
+        <mesh position={[0.46, -0.02, 0]}>
+          <boxGeometry args={[0.04, 0.14, 0.14]} />
+          <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.25} />
+        </mesh>
+      </group>
+      {/* boots poking out front */}
+      {[-0.17, 0.17].map((z) => (
+        <group key={z} position={[0.5, 0.04, z]}>
+          <mesh castShadow>
+            <capsuleGeometry args={[0.1, 0.22, 6, 12]} />
+            {black}
+          </mesh>
+          <mesh position={[-0.04, 0.12, 0]}>
+            <cylinderGeometry args={[0.115, 0.115, 0.06, 16]} />
+            {white}
+          </mesh>
+        </group>
+      ))}
+      {/* arms: one waving at the viewer, one holding the reins */}
+      <group ref={wave} position={[0.02, 0.62, 0.38]} rotation={[-2.35, 0, 0]}>
+        {arm()}
+      </group>
+      <group position={[0.1, 0.58, -0.38]} rotation={[0.4, 0, 1.25]}>
+        {arm()}
+      </group>
+      {/* head */}
+      <group ref={head} position={[0.02, 0.92, 0]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.2, 28, 22]} />
+          {skin}
+        </mesh>
+        {[-1, 1].map((z) => (
+          <group key={z}>
+            <mesh position={[0.165, 0.045, z * 0.078]} scale={[0.6, 1, 1]}>
+              <sphereGeometry args={[0.032, 14, 12]} />
+              <meshStandardMaterial color="#ffffff" roughness={0.3} />
+            </mesh>
+            <mesh position={[0.185, 0.045, z * 0.078]}>
+              <sphereGeometry args={[0.018, 12, 10]} />
+              <meshStandardMaterial color="#1a2a44" roughness={0.2} />
+            </mesh>
+            <mesh position={[0.19, 0.052, z * 0.083]}>
+              <sphereGeometry args={[0.006, 8, 6]} />
+              <meshBasicMaterial color="#ffffff" />
+            </mesh>
+            {/* bushy brows */}
+            <mesh position={[0.17, 0.095, z * 0.082]} rotation={[0, 0, 0]} scale={[0.5, 0.45, 1.4]}>
+              <sphereGeometry args={[0.04, 12, 10]} />
+              {white}
+            </mesh>
+            {/* little round glasses */}
+            <mesh position={[0.195, 0.045, z * 0.078]} rotation={[0, Math.PI / 2, 0]}>
+              <torusGeometry args={[0.05, 0.007, 8, 22]} />
+              <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.25} />
+            </mesh>
+            <mesh position={[0.17, -0.035, z * 0.14]} scale={[0.6, 0.8, 0.8]}>
+              <sphereGeometry args={[0.045, 12, 10]} />
+              <meshStandardMaterial color="#f08a8a" roughness={0.9} transparent opacity={0.85} />
+            </mesh>
+            {/* moustache */}
+            <mesh position={[0.19, -0.065, z * 0.065]} rotation={[0, 0, z * 0.2]} scale={[0.8, 0.55, 1.5]}>
+              <sphereGeometry args={[0.07, 14, 12]} />
+              {white}
+            </mesh>
+            {/* curls at the sides */}
+            <mesh position={[-0.02, 0.0, z * 0.19]}>
+              <sphereGeometry args={[0.07, 12, 10]} />
+              {white}
+            </mesh>
+          </group>
+        ))}
+        <mesh position={[0.205, -0.005, 0]}>
+          <sphereGeometry args={[0.052, 16, 12]} />
+          <meshStandardMaterial color="#e8767a" roughness={0.5} />
+        </mesh>
+        <mesh position={[0.2, -0.105, 0]}>
+          <sphereGeometry args={[0.022, 10, 8]} />
+          <meshStandardMaterial color="#b3212b" roughness={0.5} />
+        </mesh>
+        {/* long fluffy beard */}
+        {[
+          [0.13, -0.13, 0, 0.13],
+          [0.15, -0.2, 0.08, 0.1],
+          [0.15, -0.2, -0.08, 0.1],
+          [0.13, -0.28, 0, 0.13],
+          [0.11, -0.37, 0.05, 0.1],
+          [0.11, -0.37, -0.05, 0.1],
+          [0.09, -0.46, 0, 0.11],
+        ].map(([x, y, z, r], i) => (
+          <mesh key={i} position={[x, y, z]} castShadow>
+            <sphereGeometry args={[r, 16, 12]} />
+            {white}
+          </mesh>
+        ))}
+        {/* hat with fur band and a drooping pom-pom */}
+        <mesh position={[0, 0.14, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.2, 0.055, 12, 30]} />
+          {white}
+        </mesh>
+        <mesh position={[-0.05, 0.4, 0]} rotation={[0, 0, 0.35]} castShadow>
+          <coneGeometry args={[0.21, 0.52, 28]} />
+          {red}
+        </mesh>
+        <mesh position={[-0.2, 0.62, 0]}>
+          <sphereGeometry args={[0.07, 16, 12]} />
+          {white}
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
 function SleighBody() {
   const body = useMemo(() => {
     const g = new THREE.ExtrudeGeometry(sleighShape(), { depth: 0.8, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 4, curveSegments: 20 });
@@ -897,100 +1083,7 @@ function SleighBody() {
         </group>
       ))}
 
-      {/* Santa */}
-      <group position={[0.2, 0.72, 0]}>
-        {/* coat */}
-        <mesh position={[0, 0.34, 0]} scale={[0.95, 1.1, 0.95]} castShadow>
-          <sphereGeometry args={[0.36, 28, 22]} />
-          <meshStandardMaterial color="#d90429" roughness={0.85} />
-        </mesh>
-        <mesh position={[0.2, 0.34, 0]} scale={[0.15, 1, 0.35]}>
-          <sphereGeometry args={[0.36, 16, 14]} />
-          <meshStandardMaterial color="#fafafa" roughness={1} />
-        </mesh>
-        <mesh position={[0, 0.2, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.35, 0.05, 10, 28]} />
-          <meshStandardMaterial color="#fafafa" roughness={1} />
-        </mesh>
-        <mesh position={[0, 0.34, 0]}>
-          <cylinderGeometry args={[0.345, 0.345, 0.07, 28]} />
-          <meshStandardMaterial color="#17120f" roughness={0.45} />
-        </mesh>
-        <mesh position={[0.345, 0.34, 0]}>
-          <boxGeometry args={[0.02, 0.08, 0.1]} />
-          <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.2} />
-        </mesh>
-        {/* head */}
-        <mesh position={[0.02, 0.86, 0]} castShadow>
-          <sphereGeometry args={[0.2, 24, 18]} />
-          <meshStandardMaterial color={SKIN} roughness={0.7} />
-        </mesh>
-        <mesh position={[0.15, 0.86, 0]}>
-          <sphereGeometry args={[0.038, 14, 10]} />
-          <meshStandardMaterial color="#ff9a8a" roughness={0.5} />
-        </mesh>
-        {[-1, 1].map((z) => (
-          <group key={z}>
-            <mesh position={[0.16, 0.9, z * 0.075]}>
-              <sphereGeometry args={[0.022, 10, 8]} />
-              <meshStandardMaterial color="#17110d" roughness={0.2} />
-            </mesh>
-            <mesh position={[0.14, 0.96, z * 0.08]} rotation={[0, 0, 0.1]}>
-              <boxGeometry args={[0.012, 0.012, 0.07]} />
-              <meshStandardMaterial color="#fafafa" />
-            </mesh>
-            <mesh position={[0.15, 0.82, z * 0.12]}>
-              <sphereGeometry args={[0.03, 10, 8]} />
-              <meshStandardMaterial color="#ff8a8a" roughness={0.9} transparent opacity={0.8} />
-            </mesh>
-            {/* moustache + fluffy beard */}
-            <mesh position={[0.18, 0.8, z * 0.06]} scale={[0.7, 0.55, 1.1]}>
-              <sphereGeometry args={[0.065, 14, 10]} />
-              <meshStandardMaterial color="#ffffff" roughness={1} />
-            </mesh>
-          </group>
-        ))}
-        {[[0.12, 0.7, 0], [0.1, 0.62, 0.07], [0.1, 0.62, -0.07], [0.06, 0.55, 0], [0.12, 0.72, 0.1], [0.12, 0.72, -0.1]].map(([x, y, z], i) => (
-          <mesh key={i} position={[x, y, z]}>
-            <sphereGeometry args={[0.085 - i * 0.004, 14, 10]} />
-            <meshStandardMaterial color="#ffffff" roughness={1} />
-          </mesh>
-        ))}
-        {/* hat */}
-        <mesh position={[0.0, 0.98, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.19, 0.045, 12, 26]} />
-          <meshStandardMaterial color="#fafafa" roughness={1} />
-        </mesh>
-        <mesh position={[-0.04, 1.2, 0]} rotation={[0, 0, 0.35]} castShadow>
-          <coneGeometry args={[0.2, 0.46, 24]} />
-          <meshStandardMaterial color="#d90429" roughness={0.85} />
-        </mesh>
-        <mesh position={[-0.2, 1.4, 0]}>
-          <sphereGeometry args={[0.06, 14, 10]} />
-          <meshStandardMaterial color="#ffffff" roughness={1} />
-        </mesh>
-        {/* arms: one waving, one on the reins */}
-        <group position={[0.12, 0.55, 0.3]} rotation={[0.3, 0, 1.0]}>
-          <mesh position={[0, 0.2, 0]} castShadow>
-            <capsuleGeometry args={[0.07, 0.26, 6, 14]} />
-            <meshStandardMaterial color="#d90429" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 0.42, 0]}>
-            <sphereGeometry args={[0.07, 14, 10]} />
-            <meshStandardMaterial color="#17120f" roughness={0.5} />
-          </mesh>
-        </group>
-        <group position={[0.22, 0.45, -0.3]} rotation={[0, 0, -1.2]}>
-          <mesh position={[0, 0.2, 0]} castShadow>
-            <capsuleGeometry args={[0.07, 0.26, 6, 14]} />
-            <meshStandardMaterial color="#d90429" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 0.42, 0]}>
-            <sphereGeometry args={[0.07, 14, 10]} />
-            <meshStandardMaterial color="#17120f" roughness={0.5} />
-          </mesh>
-        </group>
-      </group>
+      <SantaFigure />
     </group>
   );
 }
