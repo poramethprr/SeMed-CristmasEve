@@ -25,6 +25,9 @@ export const POIS: Poi[] = [
   { x: -8.5, z: -6, r: 3.2, act: "look", weight: 1 }, // pond
   { x: 6.5, z: -3.4, r: 1.0, act: "pet", weight: 1.5 }, // reindeer
   { x: -6, z: -4, r: 0.9, act: "pet", weight: 1.5 },
+  { x: 6.6, z: 3.4, r: 0.7, act: "hang", weight: 1.2 }, // small lit trees: they fuss with the lights
+  { x: -9.2, z: 3.2, r: 0.65, act: "hang", weight: 1.2 },
+  { x: 3.8, z: -4.6, r: 0.6, act: "hang", weight: 1.2 },
 ];
 
 /** cabin: where gifts get picked up */
@@ -34,7 +37,6 @@ const EXTRA: [number, number, number][] = [
   [CABIN.x, CABIN.z, CABIN.r],
   [-9.7, 2.5, 0.3], [-4.3, 2.5, 0.3], // mantel posts
   [-5.2, 3.8, 0.5], [-7.8, 3.6, 0.6], // gifts by the mantel
-  [-4.4, 5.2, 0.45], [-2.6, 5.4, 0.45], // standing elves
 ];
 
 /** Solid things on the ground (x, z, radius) that walkers must go around. */

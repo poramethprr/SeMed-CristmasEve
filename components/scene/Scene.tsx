@@ -98,6 +98,12 @@ export interface SceneProps {
   wishes: { id: string; color: string }[];
 }
 
+// Canvas props must keep the SAME identity between renders: a fresh object/array makes R3F
+// re-apply them (resize the buffer, clear the canvas) on every React update => whole-screen flashes.
+const CAMERA = { position: PRESETS.overview.pos, fov: 50, near: 0.4, far: 160 };
+const GL = { powerPreference: "high-performance" } as const;
+const DPR_HIGH: [number, number] = [1, 1.5];
+
 export default function Scene(props: SceneProps) {
   const christmas = props.phase === "CHRISTMAS_DAY";
   const growth = props.tree
@@ -106,10 +112,10 @@ export default function Scene(props: SceneProps) {
 
   return (
     <Canvas
-      camera={{ position: PRESETS.overview.pos, fov: 50, near: 0.4, far: 160 }}
+      camera={CAMERA}
       shadows={props.quality === "high" ? "percentage" : false}
-      dpr={props.quality === "high" ? [1, 1.5] : 1}
-      gl={{ powerPreference: "high-performance" }}
+      dpr={props.quality === "high" ? DPR_HIGH : 1}
+      gl={GL}
       onPointerMissed={() => props.onSelectDeco(null)}
     >
       <AtmosphereRig mode={props.atmosphere} quality={props.quality} />

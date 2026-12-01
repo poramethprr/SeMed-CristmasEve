@@ -37,6 +37,8 @@ interface Task {
   dur: number;
   skip?: [number, number];
   carry?: "pickup" | "place";
+  /** picking up one of the gifts already set down */
+  take?: number;
 }
 interface Brain {
   x: number;
@@ -50,8 +52,9 @@ interface Brain {
   done: boolean;
   carrying: boolean;
   last: number;
+  playful: number;
 }
-const newBrain = (x: number, z: number): Brain => ({ x, z, head: 0, task: null, phase: "go", t: 0, chkT: 0, chkD: 99, done: false, carrying: false, last: -1 });
+const newBrain = (x: number, z: number, playful: number): Brain => ({ x, z, head: 0, task: null, phase: "go", t: 0, chkT: 0, chkD: 99, done: false, carrying: false, last: -1, playful });
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const DUR: Record<ActName, [number, number]> = {
   admire: [3, 5], peek: [2, 3.2], chat: [3, 4.5], warm: [4, 6.5], hang: [3, 4.5], look: [3, 4.5], pet: [3, 4],
@@ -73,9 +76,16 @@ function pickTask(b: Brain): Task {
     return { act: "place", tx: 0, tz: 4.2, fx: 0, fz: 5, dur: 2.4, carry: "place" };
   }
   const r = Math.random();
-  if (r < 0.1) return here("dance");
-  if (r < 0.18) return here("wave");
-  if (r < 0.34) {
+  if (r < 0.04 + b.playful * 0.14) return here("dance");
+  if (r < 0.1 + b.playful * 0.26) return here("wave");
+  // tidy up: carry a gift somebody left on the snow to a new spot
+  const left = drops.map((d, i) => (d ? i : -1)).filter((i) => i >= 0);
+  if (left.length && Math.random() < 0.4) {
+    const i = left[Math.floor(Math.random() * left.length)];
+    const d = drops[i]!;
+    return { act: "pickup", tx: d.x, tz: d.z + 0.7, fx: d.x, fz: d.z, dur: rand(...DUR.pickup), carry: "pickup", take: i };
+  }
+  if (r < 0.4) {
     const dx = b.x - CABIN.x;
     const dz = b.z - CABIN.z;
     const d = Math.hypot(dx, dz) || 1;
@@ -102,8 +112,8 @@ function pickTask(b: Brain): Task {
     const dx = b.x - p.x;
     const dz = b.z - p.z;
     const d = Math.hypot(dx, dz) || 1;
-    sx = p.x + (dx / d) * (p.r + 0.6);
-    sz = p.z + (dz / d) * (p.r + 0.6);
+    sx = p.x + (dx / d) * (p.r + 0.85);
+    sz = p.z + (dz / d) * (p.r + 0.85);
   }
   return { act: p.act, tx: sx, tz: sz, fx: p.x, fz: p.z, dur: rand(...DUR[p.act]), skip: p.r > 0 ? [p.x, p.z] : undefined };
 }
@@ -120,6 +130,7 @@ export function Elf({
   center,
   phase = 0,
   gift = false,
+  playful = 0,
   onTalk,
 }: {
   suit: string;
@@ -128,6 +139,7 @@ export function Elf({
   center: [number, number, number];
   phase?: number;
   gift?: boolean;
+  playful?: number;
   onTalk: () => void;
 }) {
   const mover = useRef<THREE.Group>(null);
@@ -153,7 +165,7 @@ export function Elf({
     if (mode === "walk") {
       // a little life of its own: wander to places, fetch gifts, warm up, wave, dance…
       const dts = Math.min(dt, 0.05);
-      const b = (brain.current ??= newBrain(center[0], center[2]));
+      const b = (brain.current ??= newBrain(center[0], center[2], playful));
       if (!b.task) {
         b.task = pickTask(b);
         b.phase = "go";
@@ -279,7 +291,10 @@ export function Elf({
         }
         if (!b.done && k > 0.5) {
           b.done = true;
-          if (task.carry === "pickup") b.carrying = true;
+          if (task.carry === "pickup") {
+            b.carrying = true;
+            if (task.take !== undefined) drops[task.take] = null;
+          }
           if (task.carry === "place") {
             b.carrying = false;
             dropGift(b.x + Math.sin(b.head) * 0.55, b.z + Math.cos(b.head) * 0.55);

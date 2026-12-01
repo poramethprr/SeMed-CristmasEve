@@ -572,9 +572,9 @@ export function SceneProps({
       <DroppedGifts />
       {/* elves */}
       <Elf mode="walk" suit="#1f9d55" hat="#d62828" center={[0, 0, -0.5]} onTalk={say("elf")} />
-      <Elf mode="walk" gift suit="#d62828" hat="#1f9d55" center={[5, 0, 3]} phase={0.4} onTalk={say("elf")} />
-      <Elf mode="wave" suit="#2563eb" hat="#fde047" center={[-4.4, 0, 5.2]} onTalk={say("elf")} />
-      <Elf mode="dance" suit="#c026d3" hat="#22c55e" center={[-2.6, 0, 5.4]} phase={0.7} onTalk={say("elf")} />
+      <Elf mode="walk" suit="#d62828" hat="#1f9d55" center={[5, 0, 3]} phase={0.4} onTalk={say("elf")} />
+      <Elf mode="walk" playful={0.8} suit="#2563eb" hat="#fde047" center={[-4.4, 0, 5.2]} phase={0.2} onTalk={say("elf")} />
+      <Elf mode="walk" playful={1} suit="#c026d3" hat="#22c55e" center={[-1.2, 0, 5.6]} phase={0.7} onTalk={say("elf")} />
     </>
   );
 }
