@@ -8,6 +8,7 @@ import { Glitter } from "./Glitter";
 import { makeBarkTexture, makeRockGeometry, makeKnitTexture, makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
 import { DROP_SLOTS, Elf, Reindeer, drops } from "./Characters";
+import { Building } from "./Building";
 import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
 import { PROP_MESSAGES } from "@/lib/items";
 
@@ -15,8 +16,8 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 // ---- Ground & background ----------------------------------------------
 const PINES: [number, number, number][] = [
-  [-10, -9, 1.3], [-6, -12, 1.6], [0, -13, 1.4], [7, -11, 1.7], [11, -7, 1.2],
-  [13, 1, 1.5], [-13, -2, 1.5], [-12, 6, 1.1], [10, 8, 1.2], [-3, -10, 1.0],
+  [-10, -9, 1.3], [-9.5, -13.5, 1.7], [11, -7, 1.2], [12.5, -14.5, 1.8], [-6.5, -9.8, 1.1],
+  [13, 1, 1.5], [-13, -2, 1.5], [-12, 6, 1.1], [10, 8, 1.2], [-13.5, -10, 1.5],
 ];
 
 const ROCKS: [number, number, number, number][] = [
@@ -547,6 +548,11 @@ export function SceneProps({
       <Interactive position={[-7.8, 0, 3.6]} sparkle="#4cc9f0" onActivate={say("gift")}>
         <GiftBox color="#4cc9f0" ribbon="#d62828" s={0.8} />
       </Interactive>
+
+      {/* the company building, set back behind the village */}
+      <group position={[0.5, 0, -15.5]} rotation={[0, 0.3, 0]} scale={0.72}>
+        <Building onActivate={() => onMessage("🏢 อาคาร SEMed — ศูนย์วิจัยทางการแพทย์อาชีวเวชศาสตร์ไทย สุขสันต์วันคริสต์มาสจากทุกคนที่นี่!")} />
+      </group>
 
       {/* village */}
       <group position={[9, 0, -7]} rotation={[0, -0.45, 0]} scale={1.3}>
