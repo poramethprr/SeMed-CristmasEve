@@ -106,7 +106,7 @@ export default function Scene(props: SceneProps) {
     <Canvas
       camera={{ position: PRESETS.overview.pos, fov: 50, near: 0.4, far: 160 }}
       shadows={props.quality === "high"}
-      dpr={props.quality === "high" ? [1, 2] : 1}
+      dpr={props.quality === "high" ? [1, 1.5] : 1}
       gl={{ powerPreference: "high-performance" }}
       onPointerMissed={() => props.onSelectDeco(null)}
     >
@@ -136,7 +136,7 @@ export default function Scene(props: SceneProps) {
       <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} wishes={props.wishes} />
       <CameraRig preset={props.preset} />
       {props.quality === "high" && (
-        <EffectComposer multisampling={4}>
+        <EffectComposer multisampling={2}>
           <Bloom
             intensity={props.atmosphere === "day" ? 0.2 : 1.0}
             luminanceThreshold={props.atmosphere === "day" ? 1.05 : 0.85}

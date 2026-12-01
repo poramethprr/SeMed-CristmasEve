@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { Billboard, Environment, Lightformer, Sparkles, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import type { Atmosphere } from "@/lib/types";
-import { makeSpriteTexture } from "@/lib/sprites";
+import { makeSpriteTexture, softenPoints } from "@/lib/sprites";
 
 export type Quality = "high" | "low";
 
@@ -210,7 +210,7 @@ export function GroundSparkles() {
       count={260}
       scale={[28, 1.4, 28]}
       position={[0, 0.5, 0]}
-      size={2.6}
+      size={1.8}
       speed={0.15}
       opacity={0.9}
       color="#dff0ff"
@@ -317,6 +317,7 @@ export function Fireworks() {
         blending={THREE.AdditiveBlending}
         toneMapped={false}
         fog={false}
+        onBeforeCompile={softenPoints}
       />
     </points>
   );

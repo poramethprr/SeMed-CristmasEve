@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { makeSpriteTexture } from "@/lib/sprites";
+import { makeSpriteTexture, softenPoints } from "@/lib/sprites";
 import { Sparkles } from "@react-three/drei";
 import { makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
@@ -150,6 +150,7 @@ export function Falling({
         transparent
         opacity={0.9}
         depthWrite={false}
+        onBeforeCompile={softenPoints}
       />
     </points>
   );

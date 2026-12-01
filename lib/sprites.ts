@@ -46,3 +46,15 @@ export function makeCandyTexture(): THREE.CanvasTexture {
   t.repeat.set(1, 4);
   return t;
 }
+
+/**
+ * Point sprites grow without limit as they pass close to the camera, which shows up as
+ * random white flashes across the whole screen. Fade them out when near and cap their size.
+ */
+export function softenPoints(shader: { vertexShader: string }) {
+  shader.vertexShader = shader.vertexShader.replace(
+    "#include <fog_vertex>",
+    `gl_PointSize = min(gl_PointSize, 48.0) * smoothstep(2.0, 6.0, -mvPosition.z);
+    #include <fog_vertex>`,
+  );
+}
