@@ -284,8 +284,6 @@ export function Building({ onActivate }: { onActivate: () => void }) {
           </mesh>
         </group>
       ))}
-      <Person p={[-1.3, 0.16, 0.2]} color="#2563eb" s={1.05} />
-      <Person p={[0.6, 0.16, -0.3]} color="#f4f1e8" s={1} skirt />
       <pointLight position={[0, 2.6, 0.5]} color="#ffd9a0" intensity={6} distance={7} />
 
       {/* glass front (see-through) + frames */}

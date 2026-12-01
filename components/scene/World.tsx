@@ -7,7 +7,9 @@ import { makeFlameTexture, makeSpriteTexture, softenPoints } from "@/lib/sprites
 import { Glitter } from "./Glitter";
 import { makeBarkTexture, makeRockGeometry, makeKnitTexture, makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
-import { DROP_SLOTS, Elf, Reindeer, RoamingDog, drops } from "./Characters";
+import { DROP_SLOTS, Elf, Reindeer, RoamingDog, drops, walkers } from "./Characters";
+import { PINE_SPOTS, ROCK_SPOTS, pushOut } from "@/lib/obstacles";
+import { emitPuff, puffs } from "@/lib/fx";
 import { Building } from "./Building";
 import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
 import { PROP_MESSAGES } from "@/lib/items";
@@ -21,15 +23,8 @@ const DOG_LINES = [
 ]; 
 
 // ---- Ground & background ----------------------------------------------
-const PINES: [number, number, number][] = [
-  [-10, -9, 1.3], [-12.5, -13, 1.7], [11, -7, 1.2], [12.5, -14.5, 1.8], [-6.5, -9.8, 1.1],
-  [13, 1, 1.5], [-13, -2, 1.5], [-12, 6, 1.1], [10, 8, 1.2], [-13.5, -10, 1.5],
-];
-
-const ROCKS: [number, number, number, number][] = [
-  [-4.5, 7, 0.7, 0], [-3.8, 7.4, 0.4, 1], [6.5, 6.5, 0.6, 2], [7.1, 6.1, 0.35, 3], [-9, 1, 0.95, 4], [-9.8, 1.6, 0.5, 1],
-  [11, -3, 0.8, 5], [3.5, -6, 0.6, 2], [-2, -8, 0.7, 3], [-11, -3, 0.55, 0],
-];
+const PINES = PINE_SPOTS;
+const ROCKS = ROCK_SPOTS;
 
 export function Ground() {
   const rocks = useMemo(() => [0, 1, 2, 3, 4, 5].map((i) => makeRockGeometry(i + 1)), []);
@@ -456,10 +451,11 @@ function Mantel({ wishes }: { wishes: { id: string; color: string }[] }) {
 
 const DROP_COLORS: [string, string][] = [["#d62828", "#ffd166"], ["#2a9d8f", "#ffffff"], ["#3a86ff", "#ff7eb6"], ["#8338ec", "#ffd166"], ["#f4a261", "#d62828"], ["#ff7eb6", "#ffffff"]];
 
-/** gifts the elves carry over and set down; they pop in, stay a while, then are tidied away */
+/** gifts set down by elves / Santa: they drop, bounce, get kicked by passers-by, and are tidied away */
 function DroppedGifts() {
   const refs = useRef<(THREE.Group | null)[]>([]);
-  useFrame(() => {
+  useFrame((_, dt) => {
+    const dts = Math.min(dt, 0.05);
     const now = performance.now() / 1000;
     for (let i = 0; i < DROP_SLOTS; i++) {
       const g = refs.current[i];
@@ -475,12 +471,42 @@ function DroppedGifts() {
         g.visible = false;
         continue;
       }
-      const c1 = 1.70158;
-      const k = Math.min(1, age / 0.6);
-      const pop = k >= 1 ? 1 : 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+      // gravity + bounce
+      d.vy -= 13 * dts;
+      d.y += d.vy * dts;
+      if (d.y <= 0) {
+        d.y = 0;
+        if (Math.abs(d.vy) > 1.2) {
+          emitPuff(d.x, d.z, 4, 0.7);
+          d.vy = -d.vy * 0.42;
+        } else d.vy = 0;
+      }
+      // anyone walking into it shoves it along
+      if (d.y < 0.3) {
+        walkers.forEach((p) => {
+          const dx = d.x - p[0];
+          const dz = d.z - p[1];
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.75 && dist > 0.001) {
+            d.vx += (dx / dist) * 5 * dts * 4;
+            d.vz += (dz / dist) * 5 * dts * 4;
+            if (d.vy === 0) d.vy = 1.6; // a little hop
+          }
+        });
+      }
+      const fr = d.y > 0 ? 1 : Math.exp(-dts * 4);
+      d.vx *= fr;
+      d.vz *= fr;
+      d.x += d.vx * dts;
+      d.z += d.vz * dts;
+      [d.x, d.z] = pushOut(d.x, d.z, 0.35);
       const out = age > 38 ? Math.max(0, (40 - age) / 2) : 1;
+      const c1 = 1.70158;
+      const k = Math.min(1, age / 0.5);
+      const pop = k >= 1 ? 1 : 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
       g.visible = true;
-      g.position.set(d.x, 0, d.z);
+      g.position.set(d.x, d.y, d.z);
+      g.rotation.set(d.vy * 0.05, age * Math.hypot(d.vx, d.vz) * 0.4, 0);
       g.scale.setScalar(Math.max(0.001, pop * out) * 0.9);
     }
   });
@@ -501,6 +527,85 @@ function DroppedGifts() {
   );
 }
 
+/** puffs of kicked-up snow (emitted by characters, bounces, landings) */
+const PUFF_POOL = 48;
+function SnowPuffs() {
+  const refs = useRef<(THREE.Sprite | null)[]>([]);
+  const tex = useMemo(() => makeSpriteTexture("snow"), []);
+  useFrame((_, dt) => {
+    const dts = Math.min(dt, 0.05);
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i];
+      p.age += dts;
+      if (p.age > p.life) {
+        puffs.splice(i, 1);
+        continue;
+      }
+      p.vy -= 2.2 * dts;
+      p.x += p.vx * dts;
+      p.y = Math.max(0.05, p.y + p.vy * dts);
+      p.z += p.vz * dts;
+    }
+    for (let i = 0; i < PUFF_POOL; i++) {
+      const sp = refs.current[i];
+      if (!sp) continue;
+      const p = puffs[i];
+      if (!p) {
+        sp.visible = false;
+        continue;
+      }
+      const u = p.age / p.life;
+      sp.visible = true;
+      sp.position.set(p.x, p.y, p.z);
+      sp.scale.setScalar(p.s * (1 + u * 2.2));
+      (sp.material as THREE.SpriteMaterial).opacity = 0.75 * (1 - u);
+    }
+  });
+  return (
+    <>
+      {Array.from({ length: PUFF_POOL }, (_, i) => (
+        <sprite
+          key={i}
+          visible={false}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+        >
+          <spriteMaterial map={tex} transparent depthWrite={false} opacity={0.7} color="#ffffff" />
+        </sprite>
+      ))}
+    </>
+  );
+}
+
+/** a spring-damper "wobble": props rock back and forth when a character barges into them */
+function Wobble({ x, z, r, children }: { x: number; z: number; r: number; children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  const st = useRef({ ax: 0, az: 0, vx: 0, vz: 0 });
+  useFrame((_, dt) => {
+    const o = g.current;
+    if (!o) return;
+    const s = st.current;
+    const dts = Math.min(dt, 0.05);
+    walkers.forEach((p) => {
+      const dx = x - p[0];
+      const dz = z - p[1];
+      const d = Math.hypot(dx, dz);
+      if (d < r + 0.45 && d > 0.001) {
+        const push = (r + 0.45 - d) * 14 * dts;
+        s.vz -= (dx / d) * push;
+        s.vx += (dz / d) * push;
+      }
+    });
+    s.vx += (-55 * s.ax - 4.5 * s.vx) * dts;
+    s.vz += (-55 * s.az - 4.5 * s.vz) * dts;
+    s.ax = Math.max(-0.4, Math.min(0.4, s.ax + s.vx * dts));
+    s.az = Math.max(-0.4, Math.min(0.4, s.az + s.vz * dts));
+    o.rotation.set(s.ax, 0, s.az);
+  });
+  return <group ref={g}>{children}</group>;
+}
+
 export function SceneProps({
   onMessage,
   onOpenWishes,
@@ -515,29 +620,33 @@ export function SceneProps({
     <>
       {/* gifts around the tree */}
       <Interactive position={[1.9, 0, 2.2]} sparkle="#ff7eb6" onActivate={say("gift")}>
-        <GiftBox color="#d62828" ribbon="#ffd166" />
+        <Wobble x={1.9} z={2.2} r={0.55}><GiftBox color="#d62828" ribbon="#ffd166" /></Wobble>
       </Interactive>
       <Interactive position={[1.2, 0, 2.9]} sparkle="#4cc9f0" onActivate={say("gift")}>
-        <GiftBox color="#2a9d8f" ribbon="#ffffff" s={0.75} />
+        <Wobble x={1.2} z={2.9} r={0.55}><GiftBox color="#2a9d8f" ribbon="#ffffff" s={0.75} /></Wobble>
       </Interactive>
       <Interactive position={[-1.8, 0, 2.5]} sparkle="#ffd166" onActivate={say("gift")}>
-        <GiftBox color="#3a86ff" ribbon="#ff7eb6" s={0.9} />
+        <Wobble x={-1.8} z={2.5} r={0.55}><GiftBox color="#3a86ff" ribbon="#ff7eb6" s={0.9} /></Wobble>
       </Interactive>
       <Interactive position={[0.4, 0, 3.3]} sparkle="#b388eb" onActivate={say("gift")}>
-        <GiftBox color="#8338ec" ribbon="#ffd166" s={0.6} />
+        <Wobble x={0.4} z={3.3} r={0.55}><GiftBox color="#8338ec" ribbon="#ffd166" s={0.6} /></Wobble>
       </Interactive>
       <Interactive position={[-0.6, 0, 3.0]} sparkle="#ffffff" onActivate={say("gift")}>
-        <GiftBox color="#f4a261" ribbon="#d62828" s={0.7} />
+        <Wobble x={-0.6} z={3.0} r={0.55}><GiftBox color="#f4a261" ribbon="#d62828" s={0.7} /></Wobble>
       </Interactive>
 
       {/* snowman family */}
       <Interactive position={[4.6, 0, 0.5]} sparkle="#ffffff" onActivate={say("snowman")}>
-        <Snowman />
+        <Wobble x={4.6} z={0.5} r={0.7}>
+          <Snowman />
+        </Wobble>
       </Interactive>
       <Interactive position={[5.8, 0, 1.4]} sparkle="#ffffff" onActivate={say("snowman")}>
-        <group scale={0.62}>
-          <Snowman />
-        </group>
+        <Wobble x={5.8} z={1.4} r={0.5}>
+          <group scale={0.62}>
+            <Snowman />
+          </group>
+        </Wobble>
       </Interactive>
 
       <Interactive position={[-3, 0, 3.4]} sparkle="#ff9a3c" onActivate={say("fire")}>
@@ -549,10 +658,10 @@ export function SceneProps({
         </Interactive>
       </group>
       <Interactive position={[-5.2, 0, 3.8]} sparkle="#ff7eb6" onActivate={say("gift")}>
-        <GiftBox color="#ff7eb6" ribbon="#ffffff" s={0.65} />
+        <Wobble x={-5.2} z={3.8} r={0.55}><GiftBox color="#ff7eb6" ribbon="#ffffff" s={0.65} /></Wobble>
       </Interactive>
       <Interactive position={[-7.8, 0, 3.6]} sparkle="#4cc9f0" onActivate={say("gift")}>
-        <GiftBox color="#4cc9f0" ribbon="#d62828" s={0.8} />
+        <Wobble x={-7.8} z={3.6} r={0.55}><GiftBox color="#4cc9f0" ribbon="#d62828" s={0.8} /></Wobble>
       </Interactive>
 
       {/* the company building, set back behind the village */}
@@ -584,6 +693,7 @@ export function SceneProps({
       <MiniTrees />
 
       <DroppedGifts />
+      <SnowPuffs />
       {/* elves */}
       <Elf mode="walk" suit="#1f9d55" hat="#d62828" center={[0, 0, -0.5]} onTalk={say("elf")} />
       <Elf mode="walk" suit="#d62828" hat="#1f9d55" center={[5, 0, 3]} phase={0.4} onTalk={say("elf")} />

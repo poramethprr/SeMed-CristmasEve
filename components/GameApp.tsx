@@ -16,6 +16,7 @@ import {
 import Scene from "./scene/Scene";
 import type { Quality } from "./scene/Effects";
 import DevPanel from "./DevPanel";
+import { IntroSplash } from "./IntroSplash";
 import { CountdownBadge, Gallery, NameModal, Toasts, WishesWall } from "./Panels";
 import { useUserSession } from "@/hooks/useUserSession";
 import {
@@ -871,6 +872,7 @@ export default function GameApp() {
       )}
 
       <Toasts items={toasts} />
+      <IntroSplash />
       {!presenting && <DevPanel onTimeChange={refreshPhase} />}
 
       <NameModal

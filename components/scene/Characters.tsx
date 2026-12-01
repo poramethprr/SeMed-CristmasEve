@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard } from "@react-three/drei";
 import { Glitter } from "./Glitter";
@@ -9,7 +9,8 @@ import { makeSpriteTexture } from "@/lib/sprites";
 import { makeFurTexture, makeKnitTexture } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
 import { Dog } from "./Dog";
-import { CABIN, OBSTACLES, POIS, pushOut, type Act } from "@/lib/obstacles";
+import { CABIN, OBSTACLES, POIS, pushOut, setSantaZone, type Act } from "@/lib/obstacles";
+import { emitPuff } from "@/lib/fx";
 
 // walkers keep apart so they never pass through each other
 export const walkers = new Map<string, [number, number]>();
@@ -21,12 +22,16 @@ export interface Drop {
   x: number;
   z: number;
   born: number;
+  y: number;
+  vy: number;
+  vx: number;
+  vz: number;
 }
 export const DROP_SLOTS = 6;
 export const drops: (Drop | null)[] = Array.from({ length: DROP_SLOTS }, () => null);
 let dropCursor = 0;
 export function dropGift(x: number, z: number) {
-  drops[dropCursor % DROP_SLOTS] = { x, z, born: performance.now() / 1000 };
+  drops[dropCursor % DROP_SLOTS] = { x, z, born: performance.now() / 1000, y: 0.9, vy: 0.5, vx: 0, vz: 0 };
   dropCursor++;
 }
 
@@ -58,10 +63,11 @@ interface Brain {
   last: number;
   playful: number;
   scareSeen: number;
+  v: number;
   /** ragdoll-ish launch after being hit by the dog */
   knock: { t: number; vx: number; vz: number; vy: number; y: number; spin: number } | null;
 }
-const newBrain = (x: number, z: number, playful: number): Brain => ({ x, z, head: 0, task: null, phase: "go", t: 0, chkT: 0, chkD: 99, done: false, carrying: false, last: -1, playful, scareSeen: 0, knock: null });
+const newBrain = (x: number, z: number, playful: number): Brain => ({ x, z, head: 0, task: null, phase: "go", t: 0, chkT: 0, chkD: 99, done: false, carrying: false, last: -1, playful, scareSeen: 0, v: 0, knock: null });
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const DUR: Record<ActName, [number, number]> = {
   admire: [3, 5], peek: [2, 3.2], chat: [3, 4.5], warm: [4, 6.5], hang: [3, 4.5], look: [3, 4.5], pet: [3, 4],
@@ -219,8 +225,10 @@ export function Elf({
         const k = b.knock;
         k.t += dts;
         if (k.t < 0.9) {
+          const wasAir = k.y > 0;
           k.vy -= 14 * dts;
           k.y = Math.max(0, k.y + k.vy * dts);
+          if (wasAir && k.y === 0) emitPuff(b.x, b.z, 9, 1.2); // thump into the snow
           const fr = k.y > 0 ? 1 : Math.exp(-dts * 5);
           k.vx *= fr;
           k.vz *= fr;
@@ -318,16 +326,32 @@ export function Elf({
             if (k !== id.current) avoid(o[0], o[1], k === "dog" ? 0.5 : 0.35);
           });
           turnTo(Math.atan2(ux + ax, uz + az), 4.5);
-          const v = scared ? 2.2 : b.carrying ? 0.85 : 1.05;
-          b.x += Math.sin(b.head) * v * dts;
-          b.z += Math.cos(b.head) * v * dts;
+          const vt = scared ? 2.2 : b.carrying ? 0.85 : 1.05;
+          b.v += (vt - b.v) * Math.min(1, dts * 5); // speed builds up and eases off — no instant starts
+          b.x += Math.sin(b.head) * b.v * dts;
+          b.z += Math.cos(b.head) * b.v * dts;
           [b.x, b.z] = pushOut(b.x, b.z, 0.3);
+          // solid bodies: nudge out of anyone we overlap
+          walkers.forEach((o, k) => {
+            if (k === id.current) return;
+            const dx = b.x - o[0];
+            const dz = b.z - o[1];
+            const d = Math.hypot(dx, dz) || 0.001;
+            const min = k === "dog" ? 0.85 : 0.6;
+            if (d < min) {
+              b.x = o[0] + (dx / d) * min;
+              b.z = o[1] + (dz / d) * min;
+            }
+          });
+          if (scared && Math.random() < dts * 7) emitPuff(b.x, b.z, 1, 0.6);
+          f.rotation.x = 0.14 * (b.v / 1.05); // lean into the stride
           f.position.y = Math.abs(Math.sin(t * 9)) * 0.07;
           L.rotation.x = Math.sin(t * 9) * 0.7;
           R.rotation.x = -Math.sin(t * 9) * 0.7;
         }
       }
 
+      if (b.phase !== "go") b.v *= Math.exp(-dts * 8);
       if (b.phase === "act") {
         const tt = b.t;
         const k = Math.min(1, tt / task.dur);
@@ -971,8 +995,11 @@ function SleighBody() {
   );
 }
 
-const CYCLE = 36; // seconds between flights
-const DURATION = 16; // seconds to cross the sky
+const CYCLE = 36; // seconds between visits
+const FLY = 16; // fly-by duration
+const LAND = 26; // landing visit duration
+const SPOT = { x: -3.4, z: 5.0, y: -0.12 }; // where the sleigh parks (reindeer team extends to +x)
+const easeInOut = (u: number) => u * u * (3 - 2 * u);
 
 export function SantaFlight({
   nonce,
@@ -982,13 +1009,17 @@ export function SantaFlight({
   onClick: () => void;
 }) {
   const g = useRef<THREE.Group>(null);
-  const start = useRef(4); // first fly-by 4s after load
+  const start = useRef(4); // first visit 4s after load
   const pending = useRef(false);
+  const mode = useRef<"fly" | "land">("fly");
+  const gifts = useRef(0);
+  const [flying, setFlying] = useState(true);
   const glow = useMemo(() => makeSpriteTexture("glow"), []);
 
   useEffect(() => {
     if (nonce > 0) pending.current = true;
   }, [nonce]);
+  useEffect(() => () => setSantaZone(false), []);
 
   useFrame(({ clock }) => {
     const grp = g.current;
@@ -997,16 +1028,67 @@ export function SantaFlight({
     if (pending.current) {
       start.current = t;
       pending.current = false;
+      mode.current = Math.random() < 0.5 ? "land" : "fly";
+      gifts.current = 0;
     }
-    if (t - start.current > CYCLE) start.current += CYCLE;
-    const p = (t - start.current) / DURATION;
+    if (t - start.current > CYCLE) {
+      start.current += CYCLE;
+      mode.current = Math.random() < 0.5 ? "land" : "fly"; // some visits are a stop-over
+      gifts.current = 0;
+    }
+    const dur = mode.current === "land" ? LAND : FLY;
+    const p = (t - start.current) / dur;
     if (p < 0 || p > 1) {
       grp.visible = false;
+      setSantaZone(false);
       return;
     }
     grp.visible = true;
-    grp.position.set(-40 + 80 * p, 7.8 + Math.sin(p * Math.PI * 3) * 0.9, -7 + Math.sin(p * Math.PI) * 2);
-    grp.rotation.z = Math.cos(p * Math.PI * 3) * 0.1;
+
+    if (mode.current === "fly") {
+      setSantaZone(false);
+      grp.position.set(-40 + 80 * p, 7.8 + Math.sin(p * Math.PI * 3) * 0.9, -7 + Math.sin(p * Math.PI) * 2);
+      grp.rotation.z = Math.cos(p * Math.PI * 3) * 0.1;
+      setFlying(true);
+      return;
+    }
+
+    // ---- landing visit: glide in, park on the front lawn, hand out gifts, take off again
+    if (p < 0.28) {
+      const u = easeInOut(p / 0.28);
+      grp.position.set(-34 + (SPOT.x + 34) * u, 9.5 * (1 - u) + SPOT.y * u, -2 + (SPOT.z + 2) * u);
+      grp.rotation.z = -0.28 * (1 - u);
+      setSantaZone(false);
+      setFlying(true);
+    } else if (p < 0.72) {
+      grp.position.set(SPOT.x, SPOT.y, SPOT.z);
+      grp.rotation.z = 0;
+      setSantaZone(true);
+      setFlying(false);
+      if (gifts.current === 0) {
+        gifts.current = 1;
+        emitPuff(SPOT.x + 1, SPOT.z, 12, 1.4);
+      }
+      if (gifts.current === 1 && p > 0.4) {
+        gifts.current = 2;
+        dropGift(SPOT.x + 0.4, SPOT.z + 1.7);
+      }
+      if (gifts.current === 2 && p > 0.55) {
+        gifts.current = 3;
+        dropGift(SPOT.x + 2.0, SPOT.z + 1.9);
+      }
+    } else {
+      const u = (p - 0.72) / 0.28;
+      const e = u * u;
+      grp.position.set(SPOT.x + 52 * e, SPOT.y + 10 * Math.pow(u, 1.5), SPOT.z - 9 * e);
+      grp.rotation.z = 0.3 * Math.min(1, u * 2);
+      setSantaZone(false);
+      setFlying(true);
+      if (gifts.current === 3) {
+        gifts.current = 4;
+        emitPuff(SPOT.x + 1, SPOT.z, 14, 1.8); // snow whipped up by the take-off
+      }
+    }
   });
 
   return (
@@ -1033,7 +1115,7 @@ export function SantaFlight({
       {[1.9, 3.2, 4.5].map((x, i) =>
         [-0.5, 0.5].map((z, k) => (
           <group key={`${i}-${k}`} position={[x, 0.2, z]} scale={0.9}>
-            <Reindeer gallop nose={i === 2 && k === 0} phase={i * 1.3 + k * 0.7} />
+            <Reindeer gallop={flying} nose={i === 2 && k === 0} phase={i * 1.3 + k * 0.7} />
           </group>
         )),
       )}
@@ -1045,7 +1127,7 @@ export function SantaFlight({
             map={glow}
             color={[1, 0.8, 0.3]}
             transparent
-            opacity={0.55}
+            opacity={flying ? 0.55 : 0.3}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}
@@ -1064,7 +1146,7 @@ export function RoamingDog({ onActivate }: { onActivate: () => void }) {
   const speedRef = useRef(0);
   const nipRef = useRef(0);
   const chk = useRef({ t: 0, x: 7.6, z: 0.8 });
-  const st = useRef({ x: 7.6, z: 0.8, head: -2.2, mode: "idle" as DogMode, t: 0, dur: 2, tx: 7.6, tz: 0.8, key: "", cool: 0 });
+  const st = useRef({ x: 7.6, z: 0.8, head: -2.2, mode: "idle" as DogMode, t: 0, dur: 2, tx: 7.6, tz: 0.8, key: "", cool: 0, v: 0, puffT: 0 });
 
   useEffect(() => () => void walkers.delete("dog"), []);
 
@@ -1136,6 +1218,7 @@ export function RoamingDog({ onActivate }: { onActivate: () => void }) {
         // got one! a quick lunge, the elf yelps and bolts
         scare.set(s.key, now + 2.6);
         nipRef.current = 1;
+        emitPuff(gx, gz, 8, 1.3);
         s.mode = "idle";
         s.dur = 2.2;
         s.t = 0;
@@ -1166,9 +1249,16 @@ export function RoamingDog({ onActivate }: { onActivate: () => void }) {
         const dh = Math.atan2(Math.sin(want - s.head), Math.cos(want - s.head));
         const rate = s.mode === "chase" ? 4.5 : 2.6;
         s.head += Math.max(-rate * dts, Math.min(rate * dts, dh));
-        speed = s.mode === "chase" ? 2.3 : 0.85;
+        const vt = s.mode === "chase" ? 2.3 : 0.85;
+        s.v += (vt - s.v) * Math.min(1, dts * 3.5); // heavy: slow to get going
+        speed = s.v;
         s.x += Math.sin(s.head) * speed * dts;
         s.z += Math.cos(s.head) * speed * dts;
+        s.puffT += dts;
+        if (speed > 1.4 && s.puffT > 0.16) {
+          s.puffT = 0;
+          emitPuff(s.x - Math.sin(s.head) * 0.5, s.z - Math.cos(s.head) * 0.5, 2, 0.7);
+        }
         [s.x, s.z] = pushOut(s.x, s.z, 0.6);
         if (s.t > 14 && s.mode === "wander") {
           s.mode = "idle";
@@ -1183,6 +1273,7 @@ export function RoamingDog({ onActivate }: { onActivate: () => void }) {
         if (Math.hypot(p[0] - s.x, p[1] - s.z) < 0.85 && (scare.get(key) ?? 0) < now) scare.set(key, now + 3);
       });
     }
+    if (s.mode === "idle") s.v *= Math.exp(-dts * 6);
     speedRef.current = speed;
     nipRef.current = Math.max(0, nipRef.current - dts * 2.2);
     walkers.set("dog", [s.x, s.z]);
