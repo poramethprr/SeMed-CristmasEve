@@ -131,22 +131,10 @@ create or replace function public.care_for_tree(
   p_dev boolean default false
 ) returns public.trees
 language plpgsql security definer set search_path = public as $$
-declare t public.trees; lw timestamptz; lf timestamptz;
+declare t public.trees;
 begin
   if not p_dev and now() < timestamptz '2026-12-01 00:00:00+07' then
     raise exception 'เริ่มรดน้ำได้วันที่ 1 ธ.ค. 2569';
-  end if;
-  -- once per kind per person per day (Thailand time) so everyone gets a turn and nobody can spam
-  if not p_dev then
-    select last_watered_at, last_fertilized_at into lw, lf from public.users where id = p_user_id;
-    if p_kind = 'water' and lw is not null
-       and (lw at time zone 'Asia/Bangkok')::date = (now() at time zone 'Asia/Bangkok')::date then
-      raise exception 'วันนี้คุณรดน้ำไปแล้ว พรุ่งนี้มารดน้ำใหม่นะ';
-    end if;
-    if p_kind = 'fertilize' and lf is not null
-       and (lf at time zone 'Asia/Bangkok')::date = (now() at time zone 'Asia/Bangkok')::date then
-      raise exception 'วันนี้คุณใส่ปุ๋ยไปแล้ว พรุ่งนี้มาใส่ใหม่นะ';
-    end if;
   end if;
   if p_kind = 'water' then
     update public.trees set water_count = water_count + 1 where id = p_tree_id returning * into t;
