@@ -6,7 +6,7 @@ import { Billboard, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
 import { Interactive } from "./Interactive";
 import { makeSpriteTexture } from "@/lib/sprites";
-import { pushOut } from "@/lib/obstacles";
+import { OBSTACLES, pushOut } from "@/lib/obstacles";
 
 // walkers keep apart so they never pass through each other
 const walkers = new Map<string, [number, number]>();
@@ -44,6 +44,7 @@ export function Elf({
   const id = useRef(useId());
   const pos = useRef<[number, number] | null>(null);
   const head = useRef(0);
+  const carrot = useRef(0);
 
   useEffect(() => {
     const key = id.current;
@@ -58,34 +59,53 @@ export function Elf({
     if (!m || !f || !L || !R) return;
     const t = clock.elapsedTime + phase * 10;
     if (mode === "walk") {
-      const a = t * speed;
-      let [tx, tz] = pushOut(center[0] + Math.cos(a) * radius, center[2] + Math.sin(a) * radius, 0.4);
-      // step aside for other walkers
-      walkers.forEach((o, k) => {
-        if (k === id.current) return;
-        const dx = tx - o[0];
-        const dz = tz - o[1];
-        const d = Math.hypot(dx, dz) || 0.001;
-        if (d < 0.9) {
-          tx = o[0] + (dx / d) * 0.9;
-          tz = o[1] + (dz / d) * 0.9;
-        }
-      });
-      const prev = pos.current ?? [tx, tz];
-      const k = 1 - Math.exp(-dt * 8);
-      const nx = prev[0] + (tx - prev[0]) * k;
-      const nz = prev[1] + (tz - prev[1]) * k;
-      const mx = nx - prev[0];
-      const mz = nz - prev[1];
-      pos.current = [nx, nz];
-      walkers.set(id.current, [nx, nz]);
-      m.position.set(nx, 0, nz);
-      if (mx * mx + mz * mz > 1e-8) {
-        const want = Math.atan2(mx, mz);
-        let diff = want - head.current;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-        head.current += diff * Math.min(1, dt * 10);
+      // steer a smooth agent round its loop: chase a "carrot" on the circle, bend around obstacles
+      const dts = Math.min(dt, 0.05);
+      const sgn = speed < 0 ? -1 : 1;
+      if (!pos.current) {
+        carrot.current = phase * 10 * speed;
+        pos.current = [center[0] + Math.cos(carrot.current) * radius, center[2] + Math.sin(carrot.current) * radius];
       }
+      let [px, pz] = pos.current;
+      const cx = center[0] + Math.cos(carrot.current) * radius;
+      const cz = center[2] + Math.sin(carrot.current) * radius;
+      const dx = cx - px;
+      const dz = cz - pz;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      if (dist < 1.1) carrot.current += sgn * Math.abs(speed) * dts;
+      const ux = dx / dist;
+      const uz = dz / dist;
+      let ax = 0;
+      let az = 0;
+      const avoid = (ox: number, oz: number, r: number) => {
+        const vx = px - ox;
+        const vz = pz - oz;
+        const d = Math.hypot(vx, vz) || 0.001;
+        const reach = r + 1.3;
+        if (d >= reach) return;
+        const w = (reach - d) / 0.9;
+        const nx = vx / d;
+        const nz = vz / d;
+        const side = -nz * ux + nx * uz >= 0 ? 1 : -1; // slide round on the side we are heading
+        ax += (nx * 0.9 + -nz * side) * w;
+        az += (nz * 0.9 + nx * side) * w;
+      };
+      for (const [ox, oz, r] of OBSTACLES) avoid(ox, oz, r);
+      walkers.forEach((o, k) => {
+        if (k !== id.current) avoid(o[0], o[1], 0.35);
+      });
+      const want = Math.atan2(ux + ax, uz + az);
+      let diff = want - head.current;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const maxTurn = 5 * dts;
+      head.current += Math.max(-maxTurn, Math.min(maxTurn, diff));
+      const v = Math.max(0.8, Math.abs(speed) * radius);
+      px += Math.sin(head.current) * v * dts;
+      pz += Math.cos(head.current) * v * dts;
+      [px, pz] = pushOut(px, pz, 0.3);
+      pos.current = [px, pz];
+      walkers.set(id.current, [px, pz]);
+      m.position.set(px, 0, pz);
       m.rotation.y = head.current;
       f.position.y = Math.abs(Math.sin(t * 9)) * 0.07;
       L.rotation.x = gift ? -1.1 : Math.sin(t * 9) * 0.7;

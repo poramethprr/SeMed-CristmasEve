@@ -72,7 +72,7 @@ function FairyLights({ tiers, mode }: { tiers: number; mode: LightMode }) {
   });
 
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, BULBS]}>
+    <instancedMesh ref={ref} args={[undefined, undefined, BULBS]} frustumCulled={false}>
       <sphereGeometry args={[0.05, 10, 8]} />
       <meshBasicMaterial toneMapped={false} />
     </instancedMesh>
@@ -321,7 +321,6 @@ export function ChristmasTree({
           <mesh
             geometry={boughs[i]}
             castShadow
-            receiveShadow
             position={[0, tierY(i) + TIER_H / 2, 0]}
             onClick={handleClick}
             onPointerMove={handleMove}

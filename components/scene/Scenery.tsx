@@ -257,7 +257,7 @@ export function StringLights() {
       {curves.map((c, i) => (
         <Line key={i} points={c} color="#1c1f2b" lineWidth={1.2} />
       ))}
-      <instancedMesh ref={mesh} args={[undefined, undefined, points.length]}>
+      <instancedMesh ref={mesh} args={[undefined, undefined, points.length]} frustumCulled={false}>
         <sphereGeometry args={[0.075, 22, 16]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
