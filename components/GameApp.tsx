@@ -16,7 +16,6 @@ import {
 import Scene from "./scene/Scene";
 import type { Quality } from "./scene/Effects";
 import DevPanel from "./DevPanel";
-import { Presentation } from "./Presentation";
 import { CountdownBadge, Gallery, NameModal, Toasts, WishesWall } from "./Panels";
 import { useUserSession } from "@/hooks/useUserSession";
 import {
@@ -123,7 +122,7 @@ export default function GameApp() {
   const [santaNonce, setSantaNonce] = useState(0);
   const [dockOpen, setDockOpen] = useState(false);
   const [dockHidden, setDockHidden] = useState(false);
-  const [presenting, setPresenting] = useState(false);
+  const presenting = false; // presentation now lives in its own tab (/present)
   const [moreOpen, setMoreOpen] = useState(false);
   const [fx, setFx] = useState<Fx>({ kind: "water", nonce: 0 });
   const [toolType, setToolType] = useState<ItemType | null>(null);
@@ -423,10 +422,7 @@ export default function GameApp() {
   }
 
   function startPresenting() {
-    goTab("community");
-    setViewing(null);
-    setMoreOpen(false);
-    setPresenting(true);
+    window.open("/present", "xmas-present", "noopener");
   }
 
   function goTab(t: Tab) {
@@ -526,7 +522,7 @@ export default function GameApp() {
             </div>
           </div>
           <div className="pointer-events-auto flex items-center gap-1.5">
-          <button onClick={startPresenting} className="glass pill !py-1.5" title="โหมดนำเสนอบนจอใหญ่">
+          <button onClick={startPresenting} className="glass pill !py-1.5" title="เปิดหน้านำเสนอในแท็บใหม่ (มุมกล้องอัตโนมัติ)">
             📺 <span className="hidden sm:inline">นำเสนอ</span>
           </button>
           <button
@@ -859,7 +855,6 @@ export default function GameApp() {
 
       <Toasts items={toasts} />
       {!presenting && <DevPanel onTimeChange={refreshPhase} />}
-      {presenting && <Presentation communityId={communityId} users={users} onClose={() => setPresenting(false)} />}
 
       <NameModal
         key={nameOpen ? "edit" : needsName ? "first" : "closed"}

@@ -236,7 +236,7 @@ export function Presentation({
           <button onClick={fullscreen} className="grid h-10 w-10 place-items-center rounded-full bg-white/10 hover:bg-white/25" aria-label="เต็มจอ">
             <Expand size={18} />
           </button>
-          <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-white/10 hover:bg-red-500/70" aria-label="ปิดโหมดนำเสนอ">
+          <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-white/10 hover:bg-red-500/70" aria-label="ปิดหน้านำเสนอ">
             <X size={18} />
           </button>
         </div>

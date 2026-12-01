@@ -27,6 +27,51 @@ const PRESETS: Record<CameraPresetName, { pos: [number, number, number]; look: [
   wishes: { pos: [-7, 2.6, 9], look: [-7, 1.5, 2.5] },
 };
 
+// ---- cinematic camera for the presentation tab ----------------------------
+type V3 = [number, number, number];
+interface Shot {
+  pos: V3;
+  look: V3;
+  /** orbit around (cx,cz) instead of a fixed position */
+  orbit?: { cx: number; cz: number; r: number; h: number; speed: number };
+}
+export const SHOTS: Shot[] = [
+  { pos: [0, 5.2, 16.5], look: [0, 2.4, 0] }, // hero: the whole village
+  { pos: [0, 3.6, 0], look: [0, 3.1, 0], orbit: { cx: 0, cz: 0, r: 7.5, h: 3.6, speed: 0.2 } }, // circle the tree
+  { pos: [-5, 3.4, -3], look: [0.5, 6.2, -14.5] }, // the SEMed building
+  { pos: [-7, 2.6, 9.5], look: [-7, 1.6, 2.5] }, // the wish stockings
+  { pos: [-0.5, 2.0, 8.5], look: [-2.5, 1.0, 3.4] }, // campfire and elves
+  { pos: [9.5, 2.4, 7.5], look: [7, 1.2, 0.8] }, // snowmen, dog and cabin
+  { pos: [2.8, 0.9, 6.2], look: [0, 4.2, 0] }, // low and heroic up the tree
+  { pos: [0, 12.5, 13.5], look: [0, 1, -3] }, // aerial
+];
+const tmpP = new THREE.Vector3();
+const tmpL = new THREE.Vector3();
+const tmpR = new THREE.Vector3();
+
+function DirectorRig({ shot }: { shot: number }) {
+  const look = useRef(new THREE.Vector3(0, 2, 0));
+  useFrame(({ camera, clock }, dt) => {
+    const s = SHOTS[shot % SHOTS.length];
+    const t = clock.elapsedTime;
+    if (s.orbit) {
+      const a = t * s.orbit.speed;
+      tmpP.set(s.orbit.cx + Math.sin(a) * s.orbit.r, s.orbit.h + Math.sin(t * 0.3) * 0.3, s.orbit.cz + Math.cos(a) * s.orbit.r);
+    } else {
+      tmpP.set(s.pos[0] + Math.sin(t * 0.2) * 0.6, s.pos[1] + Math.sin(t * 0.15) * 0.25, s.pos[2] + Math.cos(t * 0.17) * 0.6);
+    }
+    tmpL.set(s.look[0], s.look[1], s.look[2]);
+    // keep the subject on the left, clear of the stats panel on the right
+    tmpR.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    tmpL.addScaledVector(tmpR, 1.6);
+    const k = 1 - Math.exp(-1.4 * Math.min(dt, 0.05));
+    camera.position.lerp(tmpP, k);
+    look.current.lerp(tmpL, k);
+    camera.lookAt(look.current);
+  });
+  return null;
+}
+
 function CameraRig({ preset }: { preset: { name: CameraPresetName; nonce: number } }) {
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const goal = useRef<{ pos: THREE.Vector3; look: THREE.Vector3 } | null>(null);
@@ -93,6 +138,8 @@ export interface SceneProps {
   onDragMove: (id: string, p: [number, number, number]) => void;
   onPropMessage: (m: string) => void;
   onOpenWishes: () => void;
+  /** presentation tab: index into SHOTS (replaces the user-controlled camera) */
+  director?: number | null;
   wishes: { id: string; color: string }[];
 }
 
@@ -142,7 +189,7 @@ function Scene(props: SceneProps) {
       />
       <SantaFlight nonce={props.santaNonce} onClick={props.onSanta} />
       <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} wishes={props.wishes} />
-      <CameraRig preset={props.preset} />
+      {props.director != null ? <DirectorRig shot={props.director} /> : <CameraRig preset={props.preset} />}
     </Canvas>
   );
 }
