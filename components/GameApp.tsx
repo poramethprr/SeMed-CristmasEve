@@ -105,7 +105,7 @@ export default function GameApp() {
   const [tab, setTab] = useState<Tab>("community");
   const [viewing, setViewing] = useState<string | null>(null);
   const [nameOpen, setNameOpen] = useState(false);
-  const [atmosphere, setAtmosphere] = useState<Atmosphere>("day");
+  const [atmosphere, setAtmosphere] = useState<Atmosphere>("aurora");
   const [lightMode, setLightMode] = useState<LightMode>("warm");
   const [preset, setPreset] = useState<{ name: CameraPresetName; nonce: number }>({
     name: "overview",

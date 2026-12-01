@@ -138,7 +138,7 @@ export default function Scene(props: SceneProps) {
       {props.quality === "high" && (
         <EffectComposer multisampling={4}>
           <Bloom
-            intensity={props.atmosphere === "day" ? 0.3 : 1.15}
+            intensity={props.atmosphere === "day" ? 0.2 : 1.0}
             luminanceThreshold={props.atmosphere === "day" ? 1.05 : 0.85}
             luminanceSmoothing={0.3}
             mipmapBlur

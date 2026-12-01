@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Environment, Lightformer, Sparkles, Stars } from "@react-three/drei";
 import * as THREE from "three";
@@ -323,7 +323,7 @@ export function Fireworks() {
 }
 
 // ---- Sky, lights, reflections -----------------------------------------
-export function AtmosphereRig({
+function AtmosphereRigImpl({
   mode,
   quality,
 }: {
@@ -331,9 +331,9 @@ export function AtmosphereRig({
   quality: Quality;
 }) {
   const cfg = {
-    day: { bg: "#bfe3ff", fogFar: 38, amb: 0.9, ambC: "#ffffff", dir: 2.0, dirC: "#fff1d6", env: 0.8 },
+    day: { bg: "#a9cdef", fogFar: 38, amb: 0.55, ambC: "#f2f6ff", dir: 1.3, dirC: "#ffe9c4", env: 0.5 },
     night: { bg: "#150f2e", fogFar: 62, amb: 0.4, ambC: "#8a8fe8", dir: 0.7, dirC: "#9bb0ff", env: 0.55 },
-    aurora: { bg: "#040b1f", fogFar: 72, amb: 0.35, ambC: "#6fe0d0", dir: 0.6, dirC: "#a9c4ff", env: 0.5 },
+    aurora: { bg: "#040b1f", fogFar: 72, amb: 0.5, ambC: "#6fe0d0", dir: 0.6, dirC: "#a9c4ff", env: 0.5 },
   }[mode];
   const night = mode !== "day";
   return (
@@ -375,3 +375,6 @@ export function AtmosphereRig({
     </>
   );
 }
+
+/** memoised: parent re-renders must not rebuild the environment map (caused whole-screen flashes) */
+export const AtmosphereRig = memo(AtmosphereRigImpl);
