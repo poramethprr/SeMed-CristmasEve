@@ -62,6 +62,20 @@ const DUR: Record<ActName, [number, number]> = {
   pickup: [2, 2.4], place: [2.2, 2.6], dance: [4, 6], wave: [2.5, 3.5],
 };
 
+/** boxed in? head for open snow somewhere else, then think again */
+function detour(b: Brain): Task {
+  for (let k = 0; k < 16; k++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = rand(2.5, 4.5);
+    const x = b.x + Math.cos(a) * d;
+    const z = b.z + Math.sin(a) * d;
+    if (Math.abs(x) > 11 || z > 8 || z < -7) continue;
+    const [qx, qz] = pushOut(x, z, 0.7);
+    if (Math.hypot(qx - x, qz - z) < 0.01) return { act: "look", tx: x, tz: z, fx: null, fz: null, dur: 0.6 };
+  }
+  return { act: "look", tx: 0, tz: 5, fx: null, fz: null, dur: 0.6 };
+}
+
 function pickTask(b: Brain): Task {
   const here = (act: ActName): Task => ({ act, tx: b.x, tz: b.z, fx: null, fz: null, dur: rand(...DUR[act]) });
   if (b.carrying) {
@@ -116,6 +130,8 @@ function pickTask(b: Brain): Task {
     sx = p.x + (dx / d) * (p.r + 0.85);
     sz = p.z + (dz / d) * (p.r + 0.85);
   }
+  // never aim at a spot that is inside some other object
+  [sx, sz] = pushOut(sx, sz, 0.55) as unknown as [number, number];
   return { act: p.act, tx: sx, tz: sz, fx: p.x, fz: p.z, dur: rand(...DUR[p.act]), skip: p.r > 0 ? [p.x, p.z] : undefined };
 }
 
@@ -196,8 +212,17 @@ export function Elf({
           b.t = 0;
         } else {
           b.chkT += dts;
-          if (b.chkT > 3) {
-            if (b.chkD - dist < 0.3) b.task = null; // not getting anywhere → rethink
+          if (b.chkT > 1.6) {
+            if (b.chkD - dist < 0.3) {
+              // not getting anywhere → slip out to open snow, then rethink
+              b.task = detour(b);
+              b.phase = "go";
+              b.t = 0;
+              b.chkT = 0;
+              b.chkD = 99;
+              b.done = false;
+              return;
+            }
             b.chkD = dist;
             b.chkT = 0;
           }

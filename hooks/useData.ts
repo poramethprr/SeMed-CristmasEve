@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import type { DbDeco, DbTree, DbUser } from "@/lib/types";
 
@@ -199,9 +199,10 @@ export function useTreeData(
     [],
   );
 
+  const treeDecos = useMemo(() => decos.filter((d) => d.tree_id === treeId), [decos, treeId]);
   return {
     tree: tree && tree.id === treeId ? tree : null,
-    decos: decos.filter((d) => d.tree_id === treeId),
+    decos: treeDecos,
     setTree,
     upsertDeco,
     removeDeco,

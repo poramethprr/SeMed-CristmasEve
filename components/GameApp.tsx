@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import {
   Droplets,
@@ -422,6 +422,31 @@ export default function GameApp() {
     if (t === "community" || t === "personal") setViewing(null);
   }
 
+  // The 3D scene gets callbacks whose identity never changes (they always call the latest
+  // version), so unrelated React updates don't re-render / reconfigure the whole canvas.
+  const latest = useRef({ handleTreeClick, canDragDeco, patchDeco, goTab, push });
+  useEffect(() => {
+    latest.current = { handleTreeClick, canDragDeco, patchDeco, goTab, push };
+  });
+  const sceneCb = useMemo(
+    () => ({
+      onSanta: () => {
+        latest.current.push(PROP_MESSAGES.santa[Math.floor(Math.random() * PROP_MESSAGES.santa.length)]);
+        confetti({ particleCount: 60, spread: 80, origin: { y: 0.3 }, colors: ["#ff4d4d", "#ffd23f", "#ffffff"] });
+      },
+      onTreeClick: (p: [number, number, number]) => void latest.current.handleTreeClick(p),
+      canDragDeco: (id: string) => latest.current.canDragDeco(id),
+      onDragMove: (id: string, p: [number, number, number]) =>
+        latest.current.patchDeco(id, { pos_x: p[0], pos_y: p[1], pos_z: p[2] }, 140),
+      onSelectDeco: (id: string | null) => {
+        setSelectedId(id);
+        if (!id) setMoving(false);
+      },
+      onOpenWishes: () => latest.current.goTab("wishes"),
+    }),
+    [],
+  );
+
   if (!isSupabaseConfigured) {
     return (
       <div className="grid h-dvh place-items-center bg-slate-900 p-6 text-center text-white">
@@ -459,22 +484,16 @@ export default function GameApp() {
         fx={fx}
         quality={quality}
         santaNonce={santaNonce}
-        onSanta={() => {
-          push(PROP_MESSAGES.santa[Math.floor(Math.random() * PROP_MESSAGES.santa.length)]);
-          confetti({ particleCount: 60, spread: 80, origin: { y: 0.3 }, colors: ["#ff4d4d", "#ffd23f", "#ffffff"] });
-        }}
+        onSanta={sceneCb.onSanta}
         fullGrown={tab === "personal" || tree?.type === "personal"}
         placing={placing}
         selectedId={selectedId}
-        onTreeClick={handleTreeClick}
-        canDragDeco={canDragDeco}
-        onDragMove={(id, p) => patchDeco(id, { pos_x: p[0], pos_y: p[1], pos_z: p[2] }, 140)}
-        onSelectDeco={(id) => {
-          setSelectedId(id);
-          if (!id) setMoving(false);
-        }}
+        onTreeClick={sceneCb.onTreeClick}
+        canDragDeco={sceneCb.canDragDeco}
+        onDragMove={sceneCb.onDragMove}
+        onSelectDeco={sceneCb.onSelectDeco}
         onPropMessage={push}
-        onOpenWishes={() => goTab("wishes")}
+        onOpenWishes={sceneCb.onOpenWishes}
         wishes={mantelWishes}
       />
 

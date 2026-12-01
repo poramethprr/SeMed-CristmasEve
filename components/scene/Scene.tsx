@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -104,7 +104,18 @@ const CAMERA = { position: PRESETS.overview.pos, fov: 50, near: 0.4, far: 160 };
 const GL = { powerPreference: "high-performance" } as const;
 const DPR_HIGH: [number, number] = [1, 1.5];
 
-export default function Scene(props: SceneProps) {
+/** Memoised on its own: re-building the effect chain on a React re-render blanks/flashes the frame. */
+const Post = memo(function Post({ day }: { day: boolean }) {
+  return (
+    <EffectComposer multisampling={2}>
+      <Bloom intensity={day ? 0.2 : 1.0} luminanceThreshold={day ? 1.05 : 0.85} luminanceSmoothing={0.3} mipmapBlur radius={0.75} />
+      <Vignette offset={0.28} darkness={0.65} />
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+    </EffectComposer>
+  );
+});
+
+function Scene(props: SceneProps) {
   const christmas = props.phase === "CHRISTMAS_DAY";
   const growth = props.tree
     ? getGrowth(props.tree.water_count, props.tree.fertilizer_count)
@@ -144,19 +155,9 @@ export default function Scene(props: SceneProps) {
       <SantaFlight nonce={props.santaNonce} onClick={props.onSanta} />
       <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} wishes={props.wishes} />
       <CameraRig preset={props.preset} />
-      {props.quality === "high" && (
-        <EffectComposer multisampling={2}>
-          <Bloom
-            intensity={props.atmosphere === "day" ? 0.2 : 1.0}
-            luminanceThreshold={props.atmosphere === "day" ? 1.05 : 0.85}
-            luminanceSmoothing={0.3}
-            mipmapBlur
-            radius={0.75}
-          />
-          <Vignette offset={0.28} darkness={0.65} />
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        </EffectComposer>
-      )}
+      {props.quality === "high" && <Post day={props.atmosphere === "day"} />}
     </Canvas>
   );
 }
+
+export default memo(Scene);
