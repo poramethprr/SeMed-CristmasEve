@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
-import { RoundedBox, Sparkles } from "@react-three/drei";
+import { RoundedBox } from "@react-three/drei";
+import { Glitter } from "./Glitter";
 import * as THREE from "three";
 import { makeWrapTexture } from "@/lib/treeKit";
 
@@ -45,7 +46,7 @@ export function Interactive({
         {children}
       </group>
       <group ref={spark} visible={false} position={[0, 0.8, 0]}>
-        <Sparkles count={24} scale={[1.8, 1.8, 1.8]} size={7} speed={1.8} color={sparkle} />
+        <Glitter count={24} scale={[1.8, 1.8, 1.8]} size={7} speed={1.8} color={sparkle} />
       </group>
     </group>
   );

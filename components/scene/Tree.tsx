@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { Billboard, Sparkles } from "@react-three/drei";
+import { Billboard } from "@react-three/drei";
+import { Glitter } from "./Glitter";
 import { makeSpriteTexture } from "@/lib/sprites";
 import * as THREE from "three";
 import { Ornament } from "./OrnamentModels";
@@ -365,20 +366,20 @@ export function ChristmasTree({
                 <meshBasicMaterial map={halo} color={[2, 1.5, 0.4]} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
               </mesh>
             </Billboard>
-            <Sparkles count={25} scale={1.8} size={6} speed={0.6} color="#ffe27a" />
+            <Glitter count={25} scale={1.8} size={6} speed={0.6} color="#ffe27a" />
           </group>
         )}
       </group>
 
       {/* effects */}
       <group ref={shakeSparks} visible={false} position={[0, 3, 0]}>
-        <Sparkles count={70} scale={[3.2, 5, 3.2]} size={7} speed={2.5} color="#ffffff" />
+        <Glitter count={70} scale={[3.2, 5, 3.2]} size={7} speed={2.5} color="#ffffff" />
       </group>
       <group ref={waterSparks} visible={false} position={[0, 2.5, 0]}>
-        <Sparkles count={50} scale={[3, 5, 3]} size={6} speed={2} color="#6fc3ff" />
+        <Glitter count={50} scale={[3, 5, 3]} size={6} speed={2} color="#6fc3ff" />
       </group>
       <group ref={feedSparks} visible={false} position={[0, 2.5, 0]}>
-        <Sparkles count={50} scale={[3, 5, 3]} size={6} speed={1.2} color="#b6ff6a" />
+        <Glitter count={50} scale={[3, 5, 3]} size={6} speed={1.2} color="#b6ff6a" />
       </group>
     </group>
   );

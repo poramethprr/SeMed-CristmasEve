@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Billboard, Sparkles } from "@react-three/drei";
+import { Billboard } from "@react-three/drei";
+import { Glitter } from "./Glitter";
 import * as THREE from "three";
 import { makeSpriteTexture } from "@/lib/sprites";
 import { makeFurTexture, makeKnitTexture } from "@/lib/treeKit";
@@ -940,7 +941,7 @@ export function SantaFlight({
           </group>
         )),
       )}
-      <Sparkles count={90} scale={[9, 2.5, 2.5]} position={[-3.5, 0.8, 0]} size={9} speed={0.5} color="#ffe27a" />
+      <Glitter count={90} scale={[9, 2.5, 2.5]} position={[-3.5, 0.8, 0]} size={9} speed={0.5} color="#ffe27a" />
       <Billboard position={[-1.5, 0.8, 0]}>
         <mesh>
           <planeGeometry args={[7, 3]} />

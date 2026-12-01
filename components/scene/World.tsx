@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { makeFlameTexture, makeSpriteTexture, softenPoints } from "@/lib/sprites";
-import { Sparkles } from "@react-three/drei";
+import { Glitter } from "./Glitter";
 import { makeBarkTexture, makeRockGeometry, makeKnitTexture, makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
 import { DROP_SLOTS, Elf, Reindeer, drops } from "./Characters";
@@ -311,7 +311,7 @@ function Campfire() {
           <spriteMaterial map={flame} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} color={[2.4 - i * 0.2, 1.5 - i * 0.2, 0.5]} />
         </sprite>
       ))}
-      <Sparkles count={16} scale={[0.5, 1.6, 0.5]} position={[0, 1.0, 0]} size={3} speed={0.9} color="#ffb14a" />
+      <Glitter count={16} scale={[0.5, 1.6, 0.5]} position={[0, 1.0, 0]} size={3} speed={0.9} color="#ffb14a" />
       <pointLight ref={light} position={[0, 0.7, 0]} color="#ff9a3c" intensity={9} distance={7} />
     </group>
   );

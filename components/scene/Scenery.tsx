@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Line, Sparkles } from "@react-three/drei";
+import { Line } from "@react-three/drei";
+import { Glitter } from "./Glitter";
 import * as THREE from "three";
 import { makeCandyTexture } from "@/lib/sprites";
 import { makeBoughGeometry, makeNeedleTexture } from "@/lib/treeKit";
@@ -161,7 +162,7 @@ export function Pond() {
         <torusGeometry args={[2.65, 0.3, 8, 28]} />
         <meshStandardMaterial color="#f4f9ff" roughness={1} />
       </mesh>
-      <Sparkles count={26} scale={[4.5, 0.6, 4.5]} position={[0, 0.3, 0]} size={4} speed={0.3} color="#bfe8ff" />
+      <Glitter count={26} scale={[4.5, 0.6, 4.5]} position={[0, 0.3, 0]} size={4} speed={0.3} color="#bfe8ff" />
     </group>
   );
 }

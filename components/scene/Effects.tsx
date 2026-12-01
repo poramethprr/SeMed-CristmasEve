@@ -2,7 +2,8 @@
 
 import { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Billboard, Environment, Lightformer, Sparkles, Stars } from "@react-three/drei";
+import { Billboard, Environment, Lightformer, Stars } from "@react-three/drei";
+import { Glitter } from "./Glitter";
 import * as THREE from "three";
 import type { Atmosphere } from "@/lib/types";
 import { makeSpriteTexture, softenPoints } from "@/lib/sprites";
@@ -206,7 +207,7 @@ export function Lanterns({ night }: { night: boolean }) {
 
 export function GroundSparkles() {
   return (
-    <Sparkles
+    <Glitter
       count={260}
       scale={[28, 1.4, 28]}
       position={[0, 0.5, 0]}
