@@ -388,6 +388,20 @@ export default function GameApp() {
     confetti({ particleCount: 25, spread: 50, origin: { y: 0.6 }, scalar: 0.8, shapes: ["circle"], colors: ["#ff5d8f", "#ff9ebb"] });
   }
 
+  async function clearAllDecos() {
+    const sb = getSupabase();
+    if (!sb || !tree || tree.type !== "personal" || tree.owner_id !== userId) return;
+    if (decos.length === 0) return push("ต้นไม้ของคุณยังไม่มีของแต่ง");
+    if (!window.confirm(`ลบของแต่งทั้งหมด ${decos.length} ชิ้นบนต้นไม้ของคุณ? ย้อนกลับไม่ได้`)) return;
+    const ids = decos.map((d) => d.id);
+    const { error } = await sb.from("decorations").delete().eq("tree_id", tree.id);
+    if (error) return push(error.message);
+    ids.forEach(removeDeco);
+    setSelectedId(null);
+    setMoving(false);
+    push("ลบของแต่งทั้งหมดแล้ว 🧹");
+  }
+
   async function chooseTopper(t: TopperType) {
     const sb = getSupabase();
     if (!sb || !tree || tree.type !== "personal" || tree.owner_id !== userId) return;
@@ -721,6 +735,9 @@ export default function GameApp() {
                       <span>{tp.label}</span>
                     </button>
                   ))}
+                  <button onClick={clearAllDecos} className="pill ml-auto shrink-0 bg-white/10 !py-1.5 hover:!bg-red-500/70" title="ลบของแต่งทั้งหมดบนต้นไม้ของฉัน">
+                    🗑 ลบของแต่งทั้งหมด
+                  </button>
                 </div>
               )}
             </div>

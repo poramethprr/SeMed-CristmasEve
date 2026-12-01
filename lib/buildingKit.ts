@@ -217,3 +217,86 @@ export function makeBlueGlassTexture(): THREE.CanvasTexture {
   });
   return blue;
 }
+
+// ---- detailed building art (v2) -------------------------------------------
+
+let slats: THREE.CanvasTexture | null = null;
+/** louvred grey cladding, tileable height-wise (also used as a bump map) */
+export function makeSlatTexture(): THREE.CanvasTexture {
+  if (slats) return slats;
+  slats = tex(1024, 512, (ctx) => {
+    ctx.fillStyle = "#9a9da3";
+    ctx.fillRect(0, 0, 1024, 512);
+    for (let x = 0; x < 1024; x += 8) {
+      const g = ctx.createLinearGradient(x, 0, x + 8, 0);
+      g.addColorStop(0, "#d3d6db");
+      g.addColorStop(0.45, "#aab0b7");
+      g.addColorStop(1, "#656a71");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, 7, 512);
+    }
+    const v = ctx.createLinearGradient(0, 0, 0, 512);
+    v.addColorStop(0, "rgba(255,255,255,0.08)");
+    v.addColorStop(1, "rgba(0,0,0,0.16)");
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 1024, 512);
+  });
+  return slats;
+}
+
+let nameText: THREE.CanvasTexture | null = null;
+/** transparent overlay with the company name (sits on the beige leaf) — same 1024x650 frame as the leaves */
+export function makeNameTexture(): THREE.CanvasTexture {
+  if (nameText) return nameText;
+  nameText = tex(2048, 1300, (ctx) => {
+    ctx.scale(2, 2);
+    ctx.textAlign = "left";
+    ctx.shadowColor = "rgba(0,0,0,0.25)";
+    ctx.shadowBlur = 3;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = "#2f9a3b";
+    ctx.font = `bold 64px ${FONT}`;
+    ctx.fillText("อาชีวเวชศาสตร์ไทย", 78, 268);
+    ctx.font = `600 36px ${FONT}`;
+    ctx.fillText("Thai Occupational Medicine", 78, 318);
+    ctx.font = `bold 34px ${FONT}`;
+    ctx.fillStyle = "#1c3d9c";
+    ctx.fillText("by", 78, 392);
+    ctx.fillStyle = "#e0b11d";
+    ctx.font = `bold 62px "Georgia","Times New Roman",serif`;
+    ctx.fillText("SEMed", 128, 400);
+    ctx.fillStyle = "#2f9a3b";
+    ctx.beginPath();
+    ctx.ellipse(262, 362, 14, 7, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1c3d9c";
+    ctx.font = `600 22px ${FONT}`;
+    ctx.fillText("Alliance Group", 150, 430);
+  });
+  return nameText;
+}
+
+let plain: THREE.CanvasTexture | null = null;
+/** plain cream rendered wall with panel joints + a little grain */
+export function makePlainWallTexture(): THREE.CanvasTexture {
+  if (plain) return plain;
+  plain = tex(512, 512, (ctx) => {
+    ctx.fillStyle = "#e8e1cc";
+    ctx.fillRect(0, 0, 512, 512);
+    let s = 17;
+    const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < 2500; i++) {
+      ctx.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(90,80,60,0.06)";
+      ctx.fillRect(r() * 512, r() * 512, 2 + r() * 3, 2 + r() * 3);
+    }
+    ctx.strokeStyle = "rgba(110,100,80,0.35)";
+    ctx.lineWidth = 3;
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, i * 128);
+      ctx.lineTo(512, i * 128);
+      ctx.stroke();
+    }
+  }, true);
+  return plain;
+}

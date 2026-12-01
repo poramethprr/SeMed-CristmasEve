@@ -23,7 +23,7 @@ import type {
 } from "@/lib/types";
 
 const PRESETS: Record<CameraPresetName, { pos: [number, number, number]; look: [number, number, number] }> = {
-  overview: { pos: [0, 4.4, 15], look: [0, 1.0, 0] },
+  overview: { pos: [0, 4.8, 15.5], look: [0, 2.0, 0] },
   reset: { pos: [0, 4.4, 15], look: [0, 1.0, 0] },
   tree: { pos: [0, 3.6, 6], look: [0, 3, 0] },
   wishes: { pos: [-7, 2.6, 9], look: [-7, 1.5, 2.5] },
@@ -100,7 +100,7 @@ export interface SceneProps {
 
 // Canvas props must keep the SAME identity between renders: a fresh object/array makes R3F
 // re-apply them (resize the buffer, clear the canvas) on every React update => whole-screen flashes.
-const CAMERA = { position: PRESETS.overview.pos, fov: 50, near: 0.4, far: 160 };
+const CAMERA = { position: PRESETS.overview.pos, fov: 50, near: 1, far: 130 };
 const GL = { powerPreference: "high-performance" } as const;
 const DPR_HIGH: [number, number] = [1, 1.5];
 

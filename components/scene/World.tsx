@@ -9,14 +9,21 @@ import { makeBarkTexture, makeRockGeometry, makeKnitTexture, makeBoughGeometry, 
 import { GiftBox, Interactive } from "./Interactive";
 import { DROP_SLOTS, Elf, Reindeer, drops } from "./Characters";
 import { Building } from "./Building";
+import { Dog } from "./Dog";
 import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
 import { PROP_MESSAGES } from "@/lib/items";
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+const DOG_LINES = [
+  "🐶 โฮ่ง! หมาถังแก๊สประจำบริษัทมาแล้ว อย่าเพิ่งให้ขนมนะ… เอ้ย ให้ก็ได้!",
+  "🐶 ตัวกลมๆ แบบนี้คือกำลังสะสมพลังงานไว้ใช้ตอนคริสต์มาส!",
+  "🐶 หมาถังแก๊ส: บรรจุความน่ารักเต็มถัง พร้อมส่งความสุขทุกห้องทำงาน",
+  "🐶 โฮ่งๆ! ขอไก่ย่างสักไม้ได้ไหม วันนี้ใส่หมวกซานต้าแล้วนะ",
+]; 
 
 // ---- Ground & background ----------------------------------------------
 const PINES: [number, number, number][] = [
-  [-10, -9, 1.3], [-9.5, -13.5, 1.7], [11, -7, 1.2], [12.5, -14.5, 1.8], [-6.5, -9.8, 1.1],
+  [-10, -9, 1.3], [-12.5, -13, 1.7], [11, -7, 1.2], [12.5, -14.5, 1.8], [-6.5, -9.8, 1.1],
   [13, 1, 1.5], [-13, -2, 1.5], [-12, 6, 1.1], [10, 8, 1.2], [-13.5, -10, 1.5],
 ];
 
@@ -550,7 +557,7 @@ export function SceneProps({
       </Interactive>
 
       {/* the company building, set back behind the village */}
-      <group position={[0.5, 0, -15.5]} rotation={[0, 0.3, 0]} scale={0.72}>
+      <group position={[0.5, 0, -17]} rotation={[0, 0.3, 0]} scale={1.2}>
         <Building onActivate={() => onMessage("🏢 อาคาร SEMed — ศูนย์วิจัยทางการแพทย์อาชีวเวชศาสตร์ไทย สุขสันต์วันคริสต์มาสจากทุกคนที่นี่!")} />
       </group>
 
@@ -569,6 +576,12 @@ export function SceneProps({
       <Interactive position={[-6, 0, -4]} sparkle="#ffd166" onActivate={say("reindeer")}>
         <group rotation={[0, 0.8, 0]} scale={0.85}>
           <Reindeer phase={3} />
+        </group>
+      </Interactive>
+      {/* the office dog — "the gas-cylinder dog" */}
+      <Interactive position={[7.6, 0, 0.8]} sparkle="#ffd166" onActivate={() => onMessage(pick(DOG_LINES))}>
+        <group rotation={[0, -2.6, 0]} scale={1.15}>
+          <Dog />
         </group>
       </Interactive>
       <CandyCanes />
