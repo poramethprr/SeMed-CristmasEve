@@ -33,6 +33,9 @@ import {
   canWaterOrFertilize,
   getEventPhase,
   getTimeOverrideActive,
+  getProgressPct,
+  todayEffort,
+  DAILY_UNLOCK,
   type EventPhase,
 } from "@/lib/eventTime";
 import { ORNAMENTS, ORNAMENT_COLORS, TOPPERS, PROP_MESSAGES, ornamentInfo, packOrn } from "@/lib/items";
@@ -551,6 +554,7 @@ export default function GameApp() {
           <span className="glass chip font-bold">{treeTitle}</span>
           {tree?.type === "community" && (
             <>
+              <span className="glass chip" title={`วันนี้ดูแลไปแล้ว ${todayEffort(tree)} / ${DAILY_UNLOCK} แต้ม — ถึง ${DAILY_UNLOCK} ต้นไม้จะโตทันที ไม่งั้นโตให้พรุ่งนี้`}>🌲 <b className="tabular-nums">{getProgressPct(tree)}%</b></span>
               <span className="glass chip">💧 <b className="tabular-nums">{tree.water_count}</b></span>
               <span className="glass chip">🌱 <b className="tabular-nums">{tree.fertilizer_count}</b></span>
               <span className="glass chip">🌊 <b className="tabular-nums">{tree.shake_count ?? 0}</b></span>

@@ -1067,11 +1067,11 @@ function SleighBody() {
       {/* sack of gifts */}
       <mesh position={[-0.7, 0.95, 0]} scale={[1, 1.2, 1]} castShadow>
         <sphereGeometry args={[0.42, 24, 18]} />
-        <meshStandardMaterial color="#9b6a35" map={burlap} roughness={1} />
+        <meshStandardMaterial color="#d3122a" map={burlap} roughness={0.9} />
       </mesh>
       <mesh position={[-0.7, 1.4, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.14, 0.04, 8, 18]} />
-        <meshStandardMaterial color="#6e4a26" roughness={1} />
+        <meshStandardMaterial color="#ffd23f" metalness={0.8} roughness={0.3} />
       </mesh>
       {[
         [-0.55, 1.5, 0.15, "#3a86ff", "#ffd166"],

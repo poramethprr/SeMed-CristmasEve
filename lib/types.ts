@@ -21,6 +21,8 @@ export interface DbTree {
   water_count: number;
   fertilizer_count: number;
   votes_count: number;
+  day_key?: string | null;
+  day_effort?: number;
   shake_count?: number;
   topper?: TopperType;
 }

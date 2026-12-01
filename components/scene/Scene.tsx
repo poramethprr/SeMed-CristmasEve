@@ -153,7 +153,7 @@ const DPR_HIGH: [number, number] = [1, 2];
 function Scene(props: SceneProps) {
   const christmas = props.phase === "CHRISTMAS_DAY";
   const growth = props.tree
-    ? getGrowth(props.tree.water_count, props.tree.fertilizer_count)
+    ? getGrowth(props.tree)
     : 0.12;
 
   return (

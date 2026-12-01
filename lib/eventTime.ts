@@ -19,7 +19,43 @@ export const FULL_GROWTH_START = new Date("2026-12-24T00:00:00+07:00");
 export type EventPhase = "PRE_EVENT" | "GROWING_PHASE" | "CHRISTMAS_DAY";
 
 /** Effort (water = 1, fertilizer = 1.5) needed for the tree to reach full size on its own. */
-export const ACTIONS_FOR_FULL = 2400;
+export const ACTIONS_FOR_FULL = 5000; // 50 effort points = 1% of growth
+export const POINTS_PER_PERCENT = 50;
+/** today's combined care must pass this before the tree visibly advances right away */
+export const DAILY_UNLOCK = 150;
+
+/** Thailand calendar date (yyyy-mm-dd) */
+export function bkkDate(now?: Date | number): string {
+  return new Date(nowMs(now) + 7 * 3600e3).toISOString().slice(0, 10);
+}
+
+interface CareTree {
+  water_count: number;
+  fertilizer_count: number;
+  day_key?: string | null;
+  day_effort?: number | null;
+}
+
+/**
+ * Effort that counts toward growth right now. Care given today is held back until the day's
+ * total reaches DAILY_UNLOCK (then it all counts immediately); otherwise it counts from tomorrow.
+ */
+export function visibleEffort(t: CareTree, now?: Date | number): number {
+  const total = Math.max(0, t.water_count) + Math.max(0, t.fertilizer_count) * 1.5;
+  const today = t.day_key === bkkDate(now) ? Math.max(0, t.day_effort ?? 0) : 0;
+  return today >= DAILY_UNLOCK ? total : Math.max(0, total - today);
+}
+
+/** growth progress as a whole percent 0..100 */
+export function getProgressPct(t: CareTree, now?: Date | number): number {
+  if (nowMs(now) >= FULL_GROWTH_START.getTime()) return 100;
+  return Math.min(100, Math.floor(visibleEffort(t, now) / POINTS_PER_PERCENT));
+}
+
+/** effort care given today (for the "today" progress hint) */
+export function todayEffort(t: CareTree, now?: Date | number): number {
+  return t.day_key === bkkDate(now) ? Math.max(0, t.day_effort ?? 0) : 0;
+}
 
 export const PRE_EVENT_WATER_HINT = "เริ่มรดน้ำได้วันที่ 1 ธ.ค. 2569";
 
@@ -75,13 +111,9 @@ export function canDecorate(): boolean {
  * - Before that: grows with water + fertilizer and reaches 100% once enough care is given.
  *   Fertilizer counts a bit more than water.
  */
-export function getGrowth(
-  waterCount: number,
-  fertilizerCount: number,
-  now?: Date | number,
-): number {
+export function getGrowth(t: CareTree, now?: Date | number): number {
   if (nowMs(now) >= FULL_GROWTH_START.getTime()) return 1;
-  const effort = Math.max(0, waterCount) + Math.max(0, fertilizerCount) * 1.5;
+  const effort = visibleEffort(t, now);
   const raw = Math.min(1, effort / ACTIONS_FOR_FULL);
   // Small seedling baseline (0.12) so the tree is never invisible.
   // Enough care can make the tree full-grown before Dec 24; otherwise Dec 24 does it.

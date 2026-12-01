@@ -131,11 +131,17 @@ create or replace function public.care_for_tree(
   p_dev boolean default false
 ) returns public.trees
 language plpgsql security definer set search_path = public as $$
-declare t public.trees;
+declare t public.trees; today text := to_char(now() at time zone 'Asia/Bangkok', 'YYYY-MM-DD'); pts numeric;
 begin
   if not p_dev and now() < timestamptz '2026-12-01 00:00:00+07' then
     raise exception 'เริ่มรดน้ำได้วันที่ 1 ธ.ค. 2569';
   end if;
+  pts := case when p_kind = 'fertilize' then 1.5 else 1 end;
+  -- today's running total (resets each Thailand day); the tree only advances right away once it passes the daily unlock
+  update public.trees set
+    day_effort = case when day_key = today then day_effort + pts else pts end,
+    day_key = today
+  where id = p_tree_id;
   if p_kind = 'water' then
     update public.trees set water_count = water_count + 1 where id = p_tree_id returning * into t;
     update public.users set last_watered_at = now() where id = p_user_id;
@@ -147,6 +153,10 @@ begin
   end if;
   return t;
 end $$;
+
+-- daily care tally (drives the "advances now / from tomorrow" growth rule)
+alter table public.trees add column if not exists day_key text;
+alter table public.trees add column if not exists day_effort numeric not null default 0;
 
 -- shake counter (shown on the presentation screen)
 alter table public.trees add column if not exists shake_count int not null default 0;
