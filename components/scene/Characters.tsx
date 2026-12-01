@@ -4,8 +4,9 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
-import { Interactive } from "./Interactive";
 import { makeSpriteTexture } from "@/lib/sprites";
+import { makeFurTexture, makeKnitTexture } from "@/lib/treeKit";
+import { GiftBox, Interactive } from "./Interactive";
 import { CABIN, OBSTACLES, POIS, pushOut, type Act } from "@/lib/obstacles";
 
 // walkers keep apart so they never pass through each other
@@ -307,52 +308,75 @@ export function Elf({
     }
   });
 
+  const FUR = "#fbfbf6";
   const arm = (ref: React.RefObject<THREE.Group | null>, x: number) => (
-    <group ref={ref} position={[x, 0.82, 0]}>
-      <mesh position={[0, -0.17, 0]}>
-        <cylinderGeometry args={[0.055, 0.05, 0.34, 20]} />
-        <meshStandardMaterial color={suit} />
+    <group ref={ref} position={[x, 0.86, 0]}>
+      <mesh position={[0, -0.15, 0]} castShadow>
+        <capsuleGeometry args={[0.045, 0.22, 6, 14]} />
+        <meshStandardMaterial color={suit} roughness={0.8} />
       </mesh>
-      <mesh position={[0, -0.37, 0]}>
-        <sphereGeometry args={[0.065, 22, 16]} />
-        <meshStandardMaterial color={SKIN} />
+      <mesh position={[0, -0.3, 0]}>
+        <torusGeometry args={[0.05, 0.02, 8, 16]} />
+        <meshStandardMaterial color={FUR} roughness={1} />
+      </mesh>
+      <mesh position={[0, -0.36, 0]} castShadow>
+        <sphereGeometry args={[0.055, 18, 14]} />
+        <meshStandardMaterial color={hat} roughness={0.8} />
       </mesh>
     </group>
   );
 
   return (
-    <group ref={mover} scale={1.05}>
+    <group ref={mover} scale={1.15}>
       <Interactive position={[0, 0, 0]} sparkle="#7dff9a" onActivate={onTalk}>
         <group ref={fig}>
-          {/* striped candy legs */}
-          {[-0.09, 0.09].map((x, i) => (
-            <mesh key={x} position={[x, 0.2, 0]}>
-              <cylinderGeometry args={[0.07, 0.07, 0.4, 20]} />
-              <meshStandardMaterial color={i ? "#ffffff" : "#d62828"} />
-            </mesh>
+          {/* candy-striped legs + curled elf shoes */}
+          {[-0.085, 0.085].map((x) => (
+            <group key={x} position={[x, 0, 0]}>
+              {[0, 1, 2, 3].map((k) => (
+                <mesh key={k} position={[0, 0.1 + k * 0.1, 0]} castShadow>
+                  <cylinderGeometry args={[0.05, 0.05, 0.1, 14]} />
+                  <meshStandardMaterial color={k % 2 ? "#ffffff" : "#d62828"} roughness={0.8} />
+                </mesh>
+              ))}
+              <mesh position={[0, 0.045, 0.05]} scale={[1, 0.7, 1.7]} castShadow>
+                <sphereGeometry args={[0.065, 16, 12]} />
+                <meshStandardMaterial color="#3b2a1a" roughness={0.6} />
+              </mesh>
+              <mesh position={[0, 0.1, 0.17]} rotation={[-0.9, 0, 0]}>
+                <coneGeometry args={[0.03, 0.14, 12]} />
+                <meshStandardMaterial color="#3b2a1a" roughness={0.6} />
+              </mesh>
+              <mesh position={[0, 0.17, 0.22]}>
+                <sphereGeometry args={[0.018, 10, 8]} />
+                <meshStandardMaterial color="#ffd23f" metalness={0.7} roughness={0.3} />
+              </mesh>
+            </group>
           ))}
-          {[-0.09, 0.09].map((x) => (
-            <mesh key={`s${x}`} position={[x, 0.03, 0.05]}>
-              <boxGeometry args={[0.12, 0.07, 0.2]} />
-              <meshStandardMaterial color="#3b2a1a" />
-            </mesh>
-          ))}
-          {/* tunic */}
-          <mesh position={[0, 0.62, 0]}>
-            <cylinderGeometry args={[0.2, 0.28, 0.5, 20]} />
-            <meshStandardMaterial color={suit} />
+          {/* tunic with flared hem, fur trim, belt, collar */}
+          <mesh position={[0, 0.66, 0]} castShadow>
+            <cylinderGeometry args={[0.15, 0.24, 0.46, 24]} />
+            <meshStandardMaterial color={suit} roughness={0.85} />
           </mesh>
-          <mesh position={[0, 0.46, 0]}>
-            <cylinderGeometry args={[0.285, 0.285, 0.06, 20]} />
-            <meshStandardMaterial color="#2b1a0d" />
+          <mesh position={[0, 0.43, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.24, 0.035, 10, 28]} />
+            <meshStandardMaterial color={FUR} roughness={1} />
           </mesh>
-          <mesh position={[0, 0.46, 0.28]}>
-            <boxGeometry args={[0.1, 0.08, 0.03]} />
-            <meshStandardMaterial color="#ffd23f" metalness={0.8} roughness={0.3} />
+          <mesh position={[0, 0.6, 0]}>
+            <cylinderGeometry args={[0.185, 0.19, 0.06, 24]} />
+            <meshStandardMaterial color="#2b1a0d" roughness={0.6} />
           </mesh>
-          {arm(armL, -0.27)}
-          {arm(armR, 0.27)}
-          <group ref={giftRef} visible={false} position={[0, 0.7, 0.36]} scale={0.34}>
+          <mesh position={[0, 0.6, 0.185]}>
+            <boxGeometry args={[0.07, 0.07, 0.02]} />
+            <meshStandardMaterial color="#ffd23f" metalness={0.85} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.89, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.105, 0.035, 10, 24]} />
+            <meshStandardMaterial color={FUR} roughness={1} />
+          </mesh>
+          {arm(armL, -0.2)}
+          {arm(armR, 0.2)}
+          <group ref={giftRef} visible={false} position={[0, 0.72, 0.34]} scale={0.34}>
             <mesh position={[0, 0.3, 0]}>
               <boxGeometry args={[0.7, 0.6, 0.7]} />
               <meshStandardMaterial color="#d62828" roughness={0.45} />
@@ -366,47 +390,84 @@ export function Elf({
               <meshStandardMaterial color="#ffd166" metalness={0.3} roughness={0.35} />
             </mesh>
           </group>
-          {/* head */}
-          <mesh position={[0, 1.0, 0]}>
-            <sphereGeometry args={[0.2, 22, 16]} />
-            <meshStandardMaterial color={SKIN} />
+          {/* neck + head */}
+          <mesh position={[0, 0.93, 0]}>
+            <cylinderGeometry args={[0.05, 0.06, 0.1, 14]} />
+            <meshStandardMaterial color={SKIN} roughness={0.7} />
           </mesh>
-          {[-0.07, 0.07].map((x) => (
-            <mesh key={`e${x}`} position={[x, 1.03, 0.17]}>
-              <sphereGeometry args={[0.025, 22, 16]} />
-              <meshBasicMaterial color="#1b1b1b" />
+          <group position={[0, 1.07, 0]}>
+            <mesh scale={[1.05, 1, 1]} castShadow>
+              <sphereGeometry args={[0.16, 28, 22]} />
+              <meshStandardMaterial color={SKIN} roughness={0.7} />
             </mesh>
-          ))}
-          {[-0.12, 0.12].map((x) => (
-            <mesh key={`c${x}`} position={[x, 0.97, 0.16]}>
-              <sphereGeometry args={[0.035, 22, 16]} />
-              <meshBasicMaterial color="#ff9eb5" />
+            {/* eyes: white, pupil, glint */}
+            {[-0.06, 0.06].map((x) => (
+              <group key={`e${x}`} position={[x, 0.015, 0.135]}>
+                <mesh scale={[1, 1.15, 0.6]}>
+                  <sphereGeometry args={[0.032, 16, 12]} />
+                  <meshStandardMaterial color="#ffffff" roughness={0.3} />
+                </mesh>
+                <mesh position={[0, 0, 0.012]}>
+                  <sphereGeometry args={[0.019, 12, 10]} />
+                  <meshStandardMaterial color="#1d3a2b" roughness={0.2} />
+                </mesh>
+                <mesh position={[0.006, 0.008, 0.026]}>
+                  <sphereGeometry args={[0.006, 8, 6]} />
+                  <meshBasicMaterial color="#ffffff" />
+                </mesh>
+                <mesh position={[0, 0.05, 0.005]} rotation={[0, 0, x > 0 ? -0.15 : 0.15]}>
+                  <boxGeometry args={[0.05, 0.01, 0.01]} />
+                  <meshStandardMaterial color="#8a4b1d" />
+                </mesh>
+              </group>
+            ))}
+            <mesh position={[0, -0.02, 0.155]}>
+              <sphereGeometry args={[0.024, 14, 10]} />
+              <meshStandardMaterial color="#ffb08a" roughness={0.6} />
             </mesh>
-          ))}
-          <mesh position={[0, 0.98, 0.2]}>
-            <sphereGeometry args={[0.03, 22, 16]} />
-            <meshStandardMaterial color="#ffb08a" />
-          </mesh>
-          {/* pointy ears */}
-          {[-1, 1].map((s) => (
-            <mesh key={`ear${s}`} position={[s * 0.21, 1.03, 0]} rotation={[0, 0, -s * 1.2]}>
-              <coneGeometry args={[0.06, 0.2, 20]} />
-              <meshStandardMaterial color={SKIN} />
+            {/* smile */}
+            <mesh position={[0, -0.055, 0.14]} rotation={[0, 0, Math.PI]}>
+              <torusGeometry args={[0.032, 0.006, 8, 16, Math.PI]} />
+              <meshBasicMaterial color="#8a2d3b" />
             </mesh>
-          ))}
-          {/* hat */}
-          <mesh position={[0, 1.2, 0]}>
-            <cylinderGeometry args={[0.215, 0.215, 0.05, 20]} />
-            <meshStandardMaterial color="#ffffff" />
-          </mesh>
-          <mesh position={[0.04, 1.45, 0]} rotation={[0, 0, -0.3]}>
-            <coneGeometry args={[0.2, 0.5, 20]} />
-            <meshStandardMaterial color={hat} />
-          </mesh>
-          <mesh position={[0.17, 1.7, 0]}>
-            <sphereGeometry args={[0.065, 22, 16]} />
-            <meshStandardMaterial color="#ffd23f" emissive="#ffb703" emissiveIntensity={0.6} />
-          </mesh>
+            {[-0.1, 0.1].map((x) => (
+              <mesh key={`c${x}`} position={[x, -0.035, 0.115]} scale={[1, 0.7, 0.4]}>
+                <sphereGeometry args={[0.032, 14, 10]} />
+                <meshStandardMaterial color="#ff9eb5" roughness={0.9} transparent opacity={0.8} />
+              </mesh>
+            ))}
+            {/* long pointy ears */}
+            {[-1, 1].map((s) => (
+              <mesh key={`ear${s}`} position={[s * 0.17, 0.02, 0]} rotation={[0, 0, -s * 1.25]}>
+                <coneGeometry args={[0.045, 0.24, 14]} />
+                <meshStandardMaterial color={SKIN} roughness={0.7} />
+              </mesh>
+            ))}
+            {/* hair tufts under the hat */}
+            {[-1, 1].map((s) => (
+              <mesh key={`h${s}`} position={[s * 0.12, 0.07, 0.07]}>
+                <sphereGeometry args={[0.05, 12, 10]} />
+                <meshStandardMaterial color="#b8561c" roughness={1} />
+              </mesh>
+            ))}
+            {/* floppy hat: fur band, tilted body, bobble */}
+            <mesh position={[0, 0.115, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.15, 0.045, 12, 28]} />
+              <meshStandardMaterial color={FUR} roughness={1} />
+            </mesh>
+            <mesh position={[0.02, 0.33, -0.01]} rotation={[0, 0, -0.18]} castShadow>
+              <coneGeometry args={[0.16, 0.5, 24]} />
+              <meshStandardMaterial color={hat} roughness={0.85} />
+            </mesh>
+            <mesh position={[0.1, 0.52, -0.01]} rotation={[0, 0, -1.05]}>
+              <coneGeometry args={[0.07, 0.24, 16]} />
+              <meshStandardMaterial color={hat} roughness={0.85} />
+            </mesh>
+            <mesh position={[0.2, 0.55, -0.01]}>
+              <sphereGeometry args={[0.055, 18, 14]} />
+              <meshStandardMaterial color={FUR} roughness={1} />
+            </mesh>
+          </group>
           {gift && (
             <group position={[0, 0.72, 0.33]}>
               <mesh>
@@ -426,6 +487,28 @@ export function Elf({
 }
 
 // ---- Reindeer ----------------------------------------------------------
+function Antler({ s }: { s: number }) {
+  const bone = <meshStandardMaterial color="#d8c59a" roughness={0.8} />;
+  return (
+    <group position={[-0.03, 0.17, s * 0.09]} rotation={[s * -0.3, 0, 0.25]}>
+      <mesh position={[0, 0.16, 0]} castShadow>
+        <cylinderGeometry args={[0.014, 0.024, 0.34, 10]} />
+        {bone}
+      </mesh>
+      {[0.08, 0.17, 0.27].map((y, i) => (
+        <mesh key={y} position={[0.05 - i * 0.012, y + 0.04, s * 0.03]} rotation={[s * -0.55, 0, -0.9 + i * 0.1]}>
+          <cylinderGeometry args={[0.008, 0.014, 0.17 - i * 0.025, 8]} />
+          {bone}
+        </mesh>
+      ))}
+      <mesh position={[0.02, 0.36, 0]} rotation={[0, 0, 0.5]}>
+        <cylinderGeometry args={[0.006, 0.012, 0.14, 8]} />
+        {bone}
+      </mesh>
+    </group>
+  );
+}
+
 export function Reindeer({
   nose = false,
   gallop = false,
@@ -438,7 +521,14 @@ export function Reindeer({
   const legs = useRef<(THREE.Group | null)[]>([]);
   const head = useRef<THREE.Group>(null);
   const bob = useRef<THREE.Group>(null);
+  const tail = useRef<THREE.Mesh>(null);
   const glow = useMemo(() => makeSpriteTexture("glow"), []);
+  const furTex = useMemo(() => {
+    const t = makeFurTexture().clone();
+    t.repeat.set(2, 1);
+    t.needsUpdate = true;
+    return t;
+  }, []);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime * (gallop ? 9 : 2) + phase;
@@ -447,20 +537,40 @@ export function Reindeer({
     });
     if (head.current) head.current.rotation.z = Math.sin(t * 0.6) * (gallop ? 0.06 : 0.16);
     if (bob.current) bob.current.position.y = gallop ? Math.sin(t * 2) * 0.12 : 0;
+    if (tail.current) tail.current.rotation.z = 0.5 + Math.sin(t * 1.7) * 0.15;
   });
 
-  const fur = "#9a6a3a";
+  const fur = (c: string) => <meshStandardMaterial color={c} map={furTex} roughness={1} />;
   return (
     <group ref={bob}>
-      <mesh position={[0, 0.78, 0]} scale={[1.15, 0.58, 0.58]}>
-        <sphereGeometry args={[0.5, 22, 16]} />
-        <meshStandardMaterial color={fur} />
+      {/* barrel body, chest, belly, rump */}
+      <mesh position={[0, 0.8, 0]} scale={[1.1, 0.56, 0.56]} castShadow>
+        <sphereGeometry args={[0.5, 28, 20]} />
+        {fur("#8f5f33")}
       </mesh>
-      <mesh position={[0, 0.66, 0]} scale={[0.95, 0.4, 0.5]}>
-        <sphereGeometry args={[0.5, 22, 16]} />
-        <meshStandardMaterial color="#d9b98a" />
+      <mesh position={[0.3, 0.82, 0]} scale={[0.6, 0.6, 0.6]} castShadow>
+        <sphereGeometry args={[0.45, 24, 18]} />
+        {fur("#8f5f33")}
       </mesh>
-      {/* legs */}
+      <mesh position={[-0.35, 0.8, 0]} scale={[0.6, 0.6, 0.62]} castShadow>
+        <sphereGeometry args={[0.45, 24, 18]} />
+        {fur("#8a5a30")}
+      </mesh>
+      <mesh position={[0.05, 0.66, 0]} scale={[0.95, 0.36, 0.5]}>
+        <sphereGeometry args={[0.5, 24, 16]} />
+        {fur("#e3cba2")}
+      </mesh>
+      {/* fluffy white chest */}
+      <mesh position={[0.5, 0.88, 0]} scale={[0.6, 0.9, 0.75]}>
+        <sphereGeometry args={[0.24, 20, 16]} />
+        {fur("#f1e4c8")}
+      </mesh>
+      {/* tail */}
+      <mesh ref={tail} position={[-0.58, 0.9, 0]} rotation={[0, 0, 0.5]} scale={[0.7, 1, 0.7]}>
+        <sphereGeometry args={[0.085, 16, 12]} />
+        {fur("#fff7ea")}
+      </mesh>
+      {/* legs with knees and hooves */}
       {[
         [0.4, 0.17],
         [0.4, -0.17],
@@ -469,193 +579,281 @@ export function Reindeer({
       ].map(([x, z], i) => (
         <group
           key={i}
-          position={[x, 0.62, z]}
+          position={[x, 0.65, z]}
           ref={(el) => {
             legs.current[i] = el;
           }}
         >
-          <mesh position={[0, -0.3, 0]}>
-            <cylinderGeometry args={[0.045, 0.035, 0.6, 20]} />
-            <meshStandardMaterial color="#6e4a26" />
+          <mesh position={[0, -0.12, 0]} castShadow>
+            <cylinderGeometry args={[0.07, 0.05, 0.28, 14]} />
+            {fur("#7a4f2a")}
           </mesh>
-          <mesh position={[0, -0.62, 0]}>
-            <cylinderGeometry args={[0.05, 0.055, 0.07, 20]} />
-            <meshStandardMaterial color="#2b1a0d" />
+          <mesh position={[0, -0.4, 0]} castShadow>
+            <cylinderGeometry args={[0.04, 0.032, 0.38, 14]} />
+            {fur("#6e4a26")}
+          </mesh>
+          <mesh position={[0, -0.62, 0.01]} scale={[1, 0.8, 1.3]} castShadow>
+            <sphereGeometry args={[0.05, 14, 10]} />
+            <meshStandardMaterial color="#241710" roughness={0.5} />
           </mesh>
         </group>
       ))}
-      <mesh position={[-0.58, 0.88, 0]}>
-        <sphereGeometry args={[0.09, 22, 16]} />
-        <meshStandardMaterial color="#ffffff" />
+      {/* neck */}
+      <mesh position={[0.52, 1.0, 0]} rotation={[0, 0, -0.8]} castShadow>
+        <cylinderGeometry args={[0.1, 0.16, 0.52, 18]} />
+        {fur("#8f5f33")}
       </mesh>
-      {/* neck + head */}
-      <mesh position={[0.5, 1.0, 0]} rotation={[0, 0, -0.75]}>
-        <cylinderGeometry args={[0.1, 0.14, 0.5, 20]} />
-        <meshStandardMaterial color={fur} />
+      <mesh position={[0.45, 0.98, 0]} rotation={[0, 0, -0.8]} scale={[1, 1, 1.05]}>
+        <cylinderGeometry args={[0.085, 0.13, 0.46, 14]} />
+        {fur("#f1e4c8")}
       </mesh>
-      <group ref={head} position={[0.68, 1.2, 0]}>
-        <mesh scale={[1.2, 1, 0.9]}>
-          <sphereGeometry args={[0.19, 22, 16]} />
-          <meshStandardMaterial color={fur} />
+      <group ref={head} position={[0.7, 1.22, 0]}>
+        <mesh scale={[1.15, 1, 0.9]} castShadow>
+          <sphereGeometry args={[0.17, 24, 18]} />
+          {fur("#8f5f33")}
         </mesh>
-        <mesh position={[0.22, -0.08, 0]} scale={[1.2, 0.8, 0.8]}>
-          <sphereGeometry args={[0.12, 22, 16]} />
-          <meshStandardMaterial color="#c79a62" />
+        {/* muzzle */}
+        <mesh position={[0.2, -0.07, 0]} scale={[1.3, 0.75, 0.8]}>
+          <sphereGeometry args={[0.11, 20, 14]} />
+          {fur("#cfa56c")}
         </mesh>
-        <mesh position={[0.34, -0.06, 0]}>
-          <sphereGeometry args={[0.07, 22, 16]} />
-          {nose ? (
-            <meshBasicMaterial color={[4, 0.25, 0.25]} toneMapped={false} />
-          ) : (
-            <meshStandardMaterial color="#2b1a0d" />
-          )}
+        <mesh position={[0.33, -0.05, 0]}>
+          <sphereGeometry args={[0.06, 18, 14]} />
+          {nose ? <meshBasicMaterial color={[4, 0.25, 0.25]} toneMapped={false} /> : <meshStandardMaterial color="#1c1210" roughness={0.3} />}
         </mesh>
         {nose && (
-          <Billboard position={[0.34, -0.06, 0]}>
+          <Billboard position={[0.33, -0.05, 0]}>
             <mesh>
               <planeGeometry args={[0.9, 0.9]} />
-              <meshBasicMaterial
-                map={glow}
-                color={[2.5, 0.2, 0.2]}
-                transparent
-                blending={THREE.AdditiveBlending}
-                depthWrite={false}
-                toneMapped={false}
-              />
+              <meshBasicMaterial map={glow} color={[2.5, 0.2, 0.2]} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
             </mesh>
           </Billboard>
         )}
-        {[-0.1, 0.1].map((z) => (
-          <mesh key={`eye${z}`} position={[0.13, 0.05, z * 1.3]}>
-            <sphereGeometry args={[0.025, 22, 16]} />
-            <meshBasicMaterial color="#111" />
-          </mesh>
-        ))}
         {[-1, 1].map((s) => (
           <group key={s}>
-            <mesh position={[-0.05, 0.2, s * 0.16]} rotation={[s * 0.7, 0, 0.2]}>
-              <coneGeometry args={[0.05, 0.18, 20]} />
-              <meshStandardMaterial color="#b98652" />
+            <mesh position={[0.1, 0.04, s * 0.135]} scale={[1, 1, 0.5]}>
+              <sphereGeometry args={[0.03, 14, 10]} />
+              <meshStandardMaterial color="#17110d" roughness={0.15} />
             </mesh>
-            {/* antlers */}
-            <mesh position={[-0.02, 0.33, s * 0.1]} rotation={[s * -0.35, 0, 0.35]}>
-              <cylinderGeometry args={[0.014, 0.022, 0.4, 20]} />
-              <meshStandardMaterial color="#e6d3a8" />
+            <mesh position={[0.118, 0.052, s * 0.15]}>
+              <sphereGeometry args={[0.008, 8, 6]} />
+              <meshBasicMaterial color="#ffffff" />
             </mesh>
-            <mesh position={[0.06, 0.45, s * 0.15]} rotation={[s * -0.8, 0, -0.5]}>
-              <cylinderGeometry args={[0.01, 0.016, 0.22, 20]} />
-              <meshStandardMaterial color="#e6d3a8" />
+            {/* big leaf ears */}
+            <mesh position={[-0.06, 0.12, s * 0.17]} rotation={[s * 1.0, 0, 0.3]} scale={[1, 1.6, 0.35]}>
+              <sphereGeometry args={[0.06, 14, 10]} />
+              {fur("#a37040")}
             </mesh>
-            <mesh position={[-0.08, 0.5, s * 0.17]} rotation={[s * -0.8, 0, 0.7]}>
-              <cylinderGeometry args={[0.01, 0.016, 0.22, 20]} />
-              <meshStandardMaterial color="#e6d3a8" />
-            </mesh>
+            <Antler s={s} />
           </group>
         ))}
       </group>
-      {/* harness */}
-      <mesh position={[0.2, 0.86, 0]} scale={[1, 1, 1]} rotation={[0, 0, 0]}>
-        <torusGeometry args={[0.3, 0.025, 6, 16]} />
-        <meshStandardMaterial color="#d62828" />
+      {/* red harness + bells */}
+      <mesh position={[0.32, 0.85, 0]} rotation={[0, 0, 0.1]}>
+        <torusGeometry args={[0.3, 0.022, 8, 24]} />
+        <meshStandardMaterial color="#c1121f" roughness={0.5} />
+      </mesh>
+      <mesh position={[0.5, 0.67, 0]}>
+        <sphereGeometry args={[0.04, 12, 10]} />
+        <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.25} />
       </mesh>
     </group>
   );
 }
 
 // ---- Santa's sleigh (flies across the sky) -----------------------------
+function sleighShape() {
+  const s = new THREE.Shape();
+  s.moveTo(-1.05, 0.22);
+  s.lineTo(1.0, 0.22);
+  s.bezierCurveTo(1.25, 0.22, 1.45, 0.45, 1.42, 0.8);
+  s.bezierCurveTo(1.4, 1.0, 1.2, 1.05, 1.12, 0.95);
+  s.bezierCurveTo(1.22, 0.9, 1.25, 0.8, 1.12, 0.68);
+  s.lineTo(1.0, 0.6);
+  s.lineTo(-0.85, 0.6);
+  s.lineTo(-1.0, 1.1);
+  s.bezierCurveTo(-1.05, 1.3, -1.32, 1.3, -1.32, 1.14);
+  s.bezierCurveTo(-1.27, 1.08, -1.2, 1.0, -1.2, 0.8);
+  s.lineTo(-1.2, 0.4);
+  s.bezierCurveTo(-1.2, 0.28, -1.15, 0.22, -1.05, 0.22);
+  return s;
+}
+
 function SleighBody() {
+  const body = useMemo(() => {
+    const g = new THREE.ExtrudeGeometry(sleighShape(), { depth: 0.8, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 4, curveSegments: 20 });
+    g.translate(0, 0, -0.4);
+    return g;
+  }, []);
+  const burlap = useMemo(() => {
+    const t = makeKnitTexture().clone();
+    t.repeat.set(3, 3);
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  const gold = <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.22} emissive="#ffb703" emissiveIntensity={0.25} />;
   return (
     <group>
-      <mesh position={[0, 0.45, 0]}>
-        <boxGeometry args={[2.0, 0.42, 0.95]} />
-        <meshStandardMaterial color="#c1121f" metalness={0.2} roughness={0.5} />
+      <mesh geometry={body} castShadow>
+        <meshPhysicalMaterial color="#c1121f" clearcoat={1} clearcoatRoughness={0.18} roughness={0.4} metalness={0.15} />
       </mesh>
-      <mesh position={[-1.0, 0.85, 0]} rotation={[0, 0, 0.25]}>
-        <boxGeometry args={[0.16, 0.85, 0.95]} />
-        <meshStandardMaterial color="#c1121f" />
-      </mesh>
-      <mesh position={[1.05, 0.62, 0]} rotation={[0, 0, -0.5]}>
-        <boxGeometry args={[0.16, 0.5, 0.95]} />
-        <meshStandardMaterial color="#a50f1a" />
-      </mesh>
-      {/* gold trim */}
-      <mesh position={[0, 0.68, 0]}>
-        <boxGeometry args={[2.05, 0.06, 1.0]} />
-        <meshStandardMaterial color="#ffd23f" metalness={0.8} roughness={0.3} emissive="#ffb703" emissiveIntensity={0.4} />
-      </mesh>
-      {/* runners */}
+      {/* gold rim + scroll trim on both sides */}
+      {[-0.46, 0.46].map((z) => (
+        <group key={z}>
+          <mesh position={[0, 0.63, z]}>
+            <boxGeometry args={[1.9, 0.045, 0.045]} />
+            {gold}
+          </mesh>
+          <mesh position={[0, 0.4, z]}>
+            <boxGeometry args={[2.1, 0.035, 0.035]} />
+            {gold}
+          </mesh>
+          <mesh position={[1.12, 0.95, z]} rotation={[0, 0, 0]}>
+            <torusGeometry args={[0.09, 0.025, 8, 18]} />
+            {gold}
+          </mesh>
+        </group>
+      ))}
+      {/* runners with curled tips */}
       {[-0.42, 0.42].map((z) => (
         <group key={z}>
-          <mesh position={[0, 0.1, z]}>
-            <boxGeometry args={[2.3, 0.07, 0.07]} />
-            <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.25} />
+          <mesh position={[0, 0.07, z]}>
+            <boxGeometry args={[2.5, 0.06, 0.07]} />
+            {gold}
           </mesh>
-          <mesh position={[1.2, 0.2, z]} rotation={[0, 0, 0.9]}>
-            <boxGeometry args={[0.35, 0.07, 0.07]} />
-            <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.25} />
+          <mesh position={[1.35, 0.17, z]} rotation={[0, 0, 0.7]}>
+            <boxGeometry args={[0.4, 0.06, 0.07]} />
+            {gold}
           </mesh>
-          {[-0.7, 0.7].map((x) => (
-            <mesh key={x} position={[x, 0.26, z]}>
-              <boxGeometry args={[0.06, 0.3, 0.06]} />
-              <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.25} />
+          <mesh position={[1.55, 0.38, z]}>
+            <torusGeometry args={[0.07, 0.025, 8, 16]} />
+            {gold}
+          </mesh>
+          {[-0.7, 0.2, 0.85].map((x) => (
+            <mesh key={x} position={[x, 0.15, z]}>
+              <boxGeometry args={[0.05, 0.18, 0.05]} />
+              {gold}
             </mesh>
           ))}
         </group>
       ))}
+      {/* red velvet seat cushion */}
+      <mesh position={[0.2, 0.68, 0]} castShadow>
+        <boxGeometry args={[1.0, 0.1, 0.62]} />
+        <meshStandardMaterial color="#8d0b17" roughness={1} />
+      </mesh>
       {/* sack of gifts */}
-      <mesh position={[-0.65, 0.95, 0]} scale={[1, 1.15, 1]}>
-        <sphereGeometry args={[0.45, 22, 16]} />
-        <meshStandardMaterial color="#8a5a2b" />
+      <mesh position={[-0.7, 0.95, 0]} scale={[1, 1.2, 1]} castShadow>
+        <sphereGeometry args={[0.42, 24, 18]} />
+        <meshStandardMaterial color="#9b6a35" map={burlap} roughness={1} />
+      </mesh>
+      <mesh position={[-0.7, 1.4, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.14, 0.04, 8, 18]} />
+        <meshStandardMaterial color="#6e4a26" roughness={1} />
       </mesh>
       {[
-        [-0.5, 1.45, 0.2, "#3a86ff"],
-        [-0.8, 1.4, -0.2, "#2a9d8f"],
-        [-0.3, 1.3, -0.25, "#ffd23f"],
-      ].map(([x, y, z, c], i) => (
-        <mesh key={i} position={[Number(x), Number(y), Number(z)]} rotation={[0, i, 0]}>
-          <boxGeometry args={[0.3, 0.3, 0.3]} />
-          <meshStandardMaterial color={String(c)} />
-        </mesh>
+        [-0.55, 1.5, 0.15, "#3a86ff", "#ffd166"],
+        [-0.85, 1.45, -0.15, "#2a9d8f", "#ffffff"],
+        [-0.65, 1.62, -0.02, "#ff7eb6", "#ffd166"],
+      ].map(([x, y, z, c, r], i) => (
+        <group key={i} position={[Number(x), Number(y), Number(z)]} rotation={[0, i, 0.15 * i]}>
+          <GiftBox color={String(c)} ribbon={String(r)} s={0.42} />
+        </group>
       ))}
+
       {/* Santa */}
-      <group position={[0.25, 0.65, 0]}>
-        <mesh position={[0, 0.4, 0]} scale={[1, 1.1, 0.95]}>
-          <sphereGeometry args={[0.38, 22, 16]} />
-          <meshStandardMaterial color="#d90429" />
+      <group position={[0.2, 0.72, 0]}>
+        {/* coat */}
+        <mesh position={[0, 0.34, 0]} scale={[0.95, 1.1, 0.95]} castShadow>
+          <sphereGeometry args={[0.36, 28, 22]} />
+          <meshStandardMaterial color="#d90429" roughness={0.85} />
         </mesh>
-        <mesh position={[0, 0.3, 0]}>
-          <cylinderGeometry args={[0.385, 0.385, 0.08, 20]} />
-          <meshStandardMaterial color="#1a1a1a" />
+        <mesh position={[0.2, 0.34, 0]} scale={[0.15, 1, 0.35]}>
+          <sphereGeometry args={[0.36, 16, 14]} />
+          <meshStandardMaterial color="#fafafa" roughness={1} />
         </mesh>
-        <mesh position={[0.02, 0.9, 0]}>
-          <sphereGeometry args={[0.22, 22, 16]} />
-          <meshStandardMaterial color={SKIN} />
+        <mesh position={[0, 0.2, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.35, 0.05, 10, 28]} />
+          <meshStandardMaterial color="#fafafa" roughness={1} />
         </mesh>
-        <mesh position={[0.12, 0.78, 0]} scale={[0.9, 1.1, 1.2]}>
-          <sphereGeometry args={[0.2, 22, 16]} />
-          <meshStandardMaterial color="#ffffff" />
+        <mesh position={[0, 0.34, 0]}>
+          <cylinderGeometry args={[0.345, 0.345, 0.07, 28]} />
+          <meshStandardMaterial color="#17120f" roughness={0.45} />
         </mesh>
-        <mesh position={[0.2, 0.92, 0]}>
-          <sphereGeometry args={[0.04, 22, 16]} />
-          <meshStandardMaterial color="#ff8a8a" />
+        <mesh position={[0.345, 0.34, 0]}>
+          <boxGeometry args={[0.02, 0.08, 0.1]} />
+          <meshStandardMaterial color="#ffd23f" metalness={0.9} roughness={0.2} />
         </mesh>
-        <mesh position={[0, 1.1, 0]} rotation={[0, 0, 0.15]}>
-          <coneGeometry args={[0.22, 0.45, 20]} />
-          <meshStandardMaterial color="#d90429" />
+        {/* head */}
+        <mesh position={[0.02, 0.86, 0]} castShadow>
+          <sphereGeometry args={[0.2, 24, 18]} />
+          <meshStandardMaterial color={SKIN} roughness={0.7} />
         </mesh>
-        <mesh position={[-0.1, 1.33, 0]}>
-          <sphereGeometry args={[0.07, 22, 16]} />
-          <meshStandardMaterial color="#ffffff" />
+        <mesh position={[0.15, 0.86, 0]}>
+          <sphereGeometry args={[0.038, 14, 10]} />
+          <meshStandardMaterial color="#ff9a8a" roughness={0.5} />
         </mesh>
-        <mesh position={[0, 1.02, 0]}>
-          <cylinderGeometry args={[0.23, 0.23, 0.07, 20]} />
-          <meshStandardMaterial color="#ffffff" />
+        {[-1, 1].map((z) => (
+          <group key={z}>
+            <mesh position={[0.16, 0.9, z * 0.075]}>
+              <sphereGeometry args={[0.022, 10, 8]} />
+              <meshStandardMaterial color="#17110d" roughness={0.2} />
+            </mesh>
+            <mesh position={[0.14, 0.96, z * 0.08]} rotation={[0, 0, 0.1]}>
+              <boxGeometry args={[0.012, 0.012, 0.07]} />
+              <meshStandardMaterial color="#fafafa" />
+            </mesh>
+            <mesh position={[0.15, 0.82, z * 0.12]}>
+              <sphereGeometry args={[0.03, 10, 8]} />
+              <meshStandardMaterial color="#ff8a8a" roughness={0.9} transparent opacity={0.8} />
+            </mesh>
+            {/* moustache + fluffy beard */}
+            <mesh position={[0.18, 0.8, z * 0.06]} scale={[0.7, 0.55, 1.1]}>
+              <sphereGeometry args={[0.065, 14, 10]} />
+              <meshStandardMaterial color="#ffffff" roughness={1} />
+            </mesh>
+          </group>
+        ))}
+        {[[0.12, 0.7, 0], [0.1, 0.62, 0.07], [0.1, 0.62, -0.07], [0.06, 0.55, 0], [0.12, 0.72, 0.1], [0.12, 0.72, -0.1]].map(([x, y, z], i) => (
+          <mesh key={i} position={[x, y, z]}>
+            <sphereGeometry args={[0.085 - i * 0.004, 14, 10]} />
+            <meshStandardMaterial color="#ffffff" roughness={1} />
+          </mesh>
+        ))}
+        {/* hat */}
+        <mesh position={[0.0, 0.98, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.19, 0.045, 12, 26]} />
+          <meshStandardMaterial color="#fafafa" roughness={1} />
         </mesh>
-        {/* waving arm */}
-        <mesh position={[0.15, 0.62, 0.34]} rotation={[0.5, 0, 0.9]}>
-          <cylinderGeometry args={[0.07, 0.06, 0.4, 20]} />
-          <meshStandardMaterial color="#d90429" />
+        <mesh position={[-0.04, 1.2, 0]} rotation={[0, 0, 0.35]} castShadow>
+          <coneGeometry args={[0.2, 0.46, 24]} />
+          <meshStandardMaterial color="#d90429" roughness={0.85} />
         </mesh>
+        <mesh position={[-0.2, 1.4, 0]}>
+          <sphereGeometry args={[0.06, 14, 10]} />
+          <meshStandardMaterial color="#ffffff" roughness={1} />
+        </mesh>
+        {/* arms: one waving, one on the reins */}
+        <group position={[0.12, 0.55, 0.3]} rotation={[0.3, 0, 1.0]}>
+          <mesh position={[0, 0.2, 0]} castShadow>
+            <capsuleGeometry args={[0.07, 0.26, 6, 14]} />
+            <meshStandardMaterial color="#d90429" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.42, 0]}>
+            <sphereGeometry args={[0.07, 14, 10]} />
+            <meshStandardMaterial color="#17120f" roughness={0.5} />
+          </mesh>
+        </group>
+        <group position={[0.22, 0.45, -0.3]} rotation={[0, 0, -1.2]}>
+          <mesh position={[0, 0.2, 0]} castShadow>
+            <capsuleGeometry args={[0.07, 0.26, 6, 14]} />
+            <meshStandardMaterial color="#d90429" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.42, 0]}>
+            <sphereGeometry args={[0.07, 14, 10]} />
+            <meshStandardMaterial color="#17120f" roughness={0.5} />
+          </mesh>
+        </group>
       </group>
     </group>
   );

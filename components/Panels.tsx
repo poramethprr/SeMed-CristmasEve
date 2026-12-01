@@ -61,7 +61,7 @@ export function NameModal({
   const [name, setName] = useState(initial);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/65 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/65 p-4">
       <form
         className="panel relative rise-in w-full max-w-sm px-6 pb-6 pt-10 text-center"
         onSubmit={(e) => {

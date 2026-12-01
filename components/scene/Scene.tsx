@@ -107,7 +107,7 @@ export default function Scene(props: SceneProps) {
   return (
     <Canvas
       camera={{ position: PRESETS.overview.pos, fov: 50, near: 0.4, far: 160 }}
-      shadows={props.quality === "high"}
+      shadows={props.quality === "high" ? "percentage" : false}
       dpr={props.quality === "high" ? [1, 1.5] : 1}
       gl={{ powerPreference: "high-performance" }}
       onPointerMissed={() => props.onSelectDeco(null)}

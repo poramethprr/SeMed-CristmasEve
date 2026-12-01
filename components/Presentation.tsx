@@ -159,7 +159,7 @@ export function Presentation({
         </div>
       </div>
 
-      <section className="pointer-events-auto absolute inset-x-3 bottom-20 top-20 flex flex-col rounded-3xl p-4 backdrop-blur-md sm:inset-x-auto sm:bottom-24 sm:right-6 sm:top-6 sm:w-[min(40rem,52vw)]" style={{ background: "rgba(8,14,36,.55)", boxShadow: "0 0 0 1px rgba(255,255,255,.12), 0 20px 60px rgba(0,0,0,.4)" }}>
+      <section className="pointer-events-auto absolute inset-x-3 bottom-20 top-20 flex flex-col rounded-3xl p-4 sm:inset-x-auto sm:bottom-24 sm:right-6 sm:top-6 sm:w-[min(40rem,52vw)]" style={{ background: "rgba(8,14,36,.55)", boxShadow: "0 0 0 1px rgba(255,255,255,.12), 0 20px 60px rgba(0,0,0,.4)" }}>
         <h2 key={`t${page}`} className="rise-in mb-3 text-center text-2xl font-extrabold tracking-wide drop-shadow sm:text-4xl">
           {["📊", "🏅", "❤️", "🏆"][page]} {TITLES[page]}
         </h2>

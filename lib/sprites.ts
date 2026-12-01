@@ -58,3 +58,31 @@ export function softenPoints(shader: { vertexShader: string }) {
     #include <fog_vertex>`,
   );
 }
+
+/** teardrop flame: white-hot core, orange body, transparent tip (use additively) */
+export function makeFlameTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(64, 6);
+    ctx.bezierCurveTo(78, 70, 118, 120, 108, 180);
+    ctx.bezierCurveTo(100, 235, 28, 235, 20, 180);
+    ctx.bezierCurveTo(10, 120, 52, 80, 64, 6);
+    ctx.closePath();
+  };
+  const g = ctx.createRadialGradient(64, 190, 6, 64, 170, 100);
+  g.addColorStop(0, "rgba(255,250,210,1)");
+  g.addColorStop(0.35, "rgba(255,190,60,0.95)");
+  g.addColorStop(0.75, "rgba(255,90,10,0.55)");
+  g.addColorStop(1, "rgba(255,60,0,0)");
+  path();
+  ctx.fillStyle = g;
+  ctx.filter = "blur(6px)";
+  ctx.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

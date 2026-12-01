@@ -693,6 +693,17 @@ export default function GameApp() {
                   {tool ? "👆 แตะที่ต้นไม้เพื่อแขวน" : "เลือกของประดับ แล้วแตะที่ต้นไม้"}
                 </span>
               </div>
+              {tree?.type === "personal" && tree.owner_id === userId && (
+                <div className="flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
+                  <span className="shrink-0 text-xs font-bold text-amber-200">👑 ยอดต้นไม้</span>
+                  {TOPPERS.map((tp) => (
+                    <button key={tp.type} onClick={() => chooseTopper(tp.type)} data-active={(tree.topper ?? "star") === tp.type} className="thumb !h-auto !w-auto shrink-0 !flex-row !gap-1 !px-2 !py-1" title={tp.label}>
+                      <span className="text-xl leading-none">{tp.emoji}</span>
+                      <span>{tp.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -758,19 +769,6 @@ export default function GameApp() {
               ))}
             </div>
           </div>
-          {tree?.type === "personal" && tree.owner_id === userId && (
-            <div>
-              <div className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-white/55">ยอดต้นไม้</div>
-              <div className="flex gap-1">
-                {TOPPERS.map((tp) => (
-                  <button key={tp.type} onClick={() => chooseTopper(tp.type)} data-active={(tree.topper ?? "star") === tp.type} className="thumb !p-1" title={tp.label}>
-                    <span className="text-2xl leading-none">{tp.emoji}</span>
-                    <span>{tp.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           <div>
             <div className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-white/55">สายระย้า</div>
             <div className="flex gap-1">

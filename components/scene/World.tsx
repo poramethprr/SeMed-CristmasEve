@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { makeSpriteTexture, softenPoints } from "@/lib/sprites";
+import { makeFlameTexture, makeSpriteTexture, softenPoints } from "@/lib/sprites";
 import { Sparkles } from "@react-three/drei";
-import { makeKnitTexture, makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
+import { makeBarkTexture, makeRockGeometry, makeKnitTexture, makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
 import { DROP_SLOTS, Elf, Reindeer, drops } from "./Characters";
 import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
@@ -19,7 +19,13 @@ const PINES: [number, number, number][] = [
   [13, 1, 1.5], [-13, -2, 1.5], [-12, 6, 1.1], [10, 8, 1.2], [-3, -10, 1.0],
 ];
 
+const ROCKS: [number, number, number, number][] = [
+  [-4.5, 7, 0.7, 0], [-3.8, 7.4, 0.4, 1], [6.5, 6.5, 0.6, 2], [7.1, 6.1, 0.35, 3], [-9, 1, 0.95, 4], [-9.8, 1.6, 0.5, 1],
+  [11, -3, 0.8, 5], [3.5, -6, 0.6, 2], [-2, -8, 0.7, 3], [-11, -3, 0.55, 0],
+];
+
 export function Ground() {
+  const rocks = useMemo(() => [0, 1, 2, 3, 4, 5].map((i) => makeRockGeometry(i + 1)), []);
   const terrain = useMemo(() => makeTerrainGeometry(), []);
   const snow = useMemo(() => {
     const t = makeSnowTexture();
@@ -63,18 +69,11 @@ export function Ground() {
           ))}
         </group>
       ))}
-      {/* snowy rocks */}
-      {[[-4.5, 7, 0.55], [6.5, 6.5, 0.45], [-9, 1, 0.7], [11, -3, 0.6]].map(([x, z, k], i) => (
-        <group key={i} position={[x, 0, z]} scale={k}>
-          <mesh position={[0, 0.25, 0]} castShadow>
-            <dodecahedronGeometry args={[0.6, 1]} />
-            <meshStandardMaterial color="#7d8696" roughness={1} />
-          </mesh>
-          <mesh position={[0, 0.5, 0]} scale={[1, 0.45, 1]}>
-            <sphereGeometry args={[0.55, 20, 12]} />
-            <meshStandardMaterial color="#f6f9ff" roughness={0.9} />
-          </mesh>
-        </group>
+      {/* snowy boulders */}
+      {ROCKS.map(([x, z, k, sd], i) => (
+        <mesh key={i} geometry={rocks[sd % rocks.length]} position={[x, 0.02, z]} scale={k} rotation={[0, i * 2.1, 0]} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.95} />
+        </mesh>
       ))}
     </group>
   );
@@ -244,15 +243,25 @@ function Snowman() {
 }
 
 function Campfire() {
-  const flames = useRef<(THREE.Mesh | null)[]>([]);
+  const flames = useRef<(THREE.Sprite | null)[]>([]);
   const light = useRef<THREE.PointLight>(null);
+  const flame = useMemo(() => makeFlameTexture(), []);
+  const bark = useMemo(() => {
+    const t = makeBarkTexture().clone();
+    t.repeat.set(1, 2);
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  const rocks = useMemo(() => [makeRockGeometry(11), makeRockGeometry(12), makeRockGeometry(13)], []);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    flames.current.forEach((m, i) => {
-      if (!m) return;
-      const s = 0.85 + Math.sin(t * 9 + i * 2) * 0.2;
-      m.scale.set(s, 0.9 + Math.sin(t * 7 + i) * 0.3, s);
-      m.rotation.y = t * (1.5 + i * 0.3);
+    flames.current.forEach((s, i) => {
+      if (!s) return;
+      const w = 0.5 + i * -0.06;
+      const f = 1 + Math.sin(t * (9 + i * 2.3) + i * 2) * 0.16 + Math.sin(t * 17 + i) * 0.08;
+      s.scale.set(w * (1 + Math.sin(t * 7 + i) * 0.1), (0.95 - i * 0.14) * f, 1);
+      s.position.x = Math.sin(t * 5 + i * 1.7) * 0.05;
+      s.position.y = (0.95 - i * 0.14) * f * 0.5 + 0.16;
     });
     if (light.current) light.current.intensity = 9 + Math.sin(t * 11) * 2 + Math.sin(t * 23);
   });
@@ -261,43 +270,48 @@ function Campfire() {
       {Array.from({ length: 9 }, (_, i) => (
         <mesh
           key={i}
-          position={[Math.cos((i / 9) * Math.PI * 2) * 0.62, 0.1, Math.sin((i / 9) * Math.PI * 2) * 0.62]}
-          rotation={[i, i * 2, 0]}
-          scale={[1, 0.75, 1]}
+          geometry={rocks[i % 3]}
+          position={[Math.cos((i / 9) * Math.PI * 2) * 0.64, 0.05, Math.sin((i / 9) * Math.PI * 2) * 0.64]}
+          rotation={[0, i * 1.9, 0]}
+          scale={0.17 + (i % 3) * 0.025}
           castShadow
         >
-          <dodecahedronGeometry args={[0.14 + (i % 3) * 0.02, 1]} />
-          <meshStandardMaterial color={i % 2 ? "#747b88" : "#5e6572"} roughness={1} />
+          <meshStandardMaterial vertexColors roughness={1} />
         </mesh>
       ))}
-      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.55, 24]} />
-        <meshStandardMaterial color="#1a1412" roughness={1} />
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.56, 28]} />
+        <meshStandardMaterial color="#17110e" roughness={1} />
+      </mesh>
+      {/* glowing embers */}
+      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.34, 24]} />
+        <meshBasicMaterial color={[3, 0.8, 0.12]} toneMapped={false} transparent opacity={0.85} />
       </mesh>
       {[0, 1, 2, 3, 4].map((i) => (
         <mesh
           key={i}
-          position={[Math.cos(i * 1.26) * 0.24, 0.13, Math.sin(i * 1.26) * 0.24]}
-          rotation={[Math.PI / 2 - 0.25, 0, i * 1.26 + 1.57]}
+          position={[Math.cos(i * 1.26) * 0.22, 0.14, Math.sin(i * 1.26) * 0.22]}
+          rotation={[Math.PI / 2 - 0.3, 0, i * 1.26 + 1.57]}
           castShadow
         >
-          <cylinderGeometry args={[0.065, 0.07, 0.66, 12]} />
-          <meshStandardMaterial color="#5a3a1e" roughness={1} />
+          <cylinderGeometry args={[0.065, 0.075, 0.66, 14]} />
+          <meshStandardMaterial map={bark} color="#8b6a48" roughness={1} />
         </mesh>
       ))}
-      {[["#ff5a00", 0.26, 0.68], ["#ff9d00", 0.19, 0.55], ["#ffd23f", 0.11, 0.4]].map(([c, r, h], i) => (
-        <mesh
+      {/* flame tongues: soft additive sprites */}
+      {[0, 1, 2, 3].map((i) => (
+        <sprite
           key={i}
           ref={(el) => {
             flames.current[i] = el;
           }}
-          position={[0, Number(h) / 2 + 0.1, 0]}
+          renderOrder={4}
         >
-          <coneGeometry args={[Number(r), Number(h), 12, 1, true]} />
-          <meshBasicMaterial color={new THREE.Color(String(c)).multiplyScalar(3)} toneMapped={false} side={THREE.DoubleSide} transparent opacity={0.92} />
-        </mesh>
+          <spriteMaterial map={flame} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} color={[2.4 - i * 0.2, 1.5 - i * 0.2, 0.5]} />
+        </sprite>
       ))}
-      <Sparkles count={14} scale={[0.6, 1.4, 0.6]} position={[0, 0.9, 0]} size={3} speed={0.9} color="#ffb14a" />
+      <Sparkles count={16} scale={[0.5, 1.6, 0.5]} position={[0, 1.0, 0]} size={3} speed={0.9} color="#ffb14a" />
       <pointLight ref={light} position={[0, 0.7, 0]} color="#ff9a3c" intensity={9} distance={7} />
     </group>
   );

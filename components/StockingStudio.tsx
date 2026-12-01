@@ -245,7 +245,7 @@ export function StockingStudio({
   const ready = message.trim().length > 0 && !sending;
 
   return (
-    <div className="fixed inset-0 z-[55] grid place-items-center bg-slate-950/70 p-2 backdrop-blur-sm sm:p-4">
+    <div className="fixed inset-0 z-[55] grid place-items-center bg-slate-950/70 p-2 sm:p-4">
       {/* shared clip so the drawing layer only shows inside the stocking */}
       <svg width="0" height="0" className="absolute" aria-hidden>
         <clipPath id="studio-bbox" clipPathUnits="objectBoundingBox">
