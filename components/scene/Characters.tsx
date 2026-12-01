@@ -58,8 +58,10 @@ interface Brain {
   last: number;
   playful: number;
   scareSeen: number;
+  /** ragdoll-ish launch after being hit by the dog */
+  knock: { t: number; vx: number; vz: number; vy: number; y: number; spin: number } | null;
 }
-const newBrain = (x: number, z: number, playful: number): Brain => ({ x, z, head: 0, task: null, phase: "go", t: 0, chkT: 0, chkD: 99, done: false, carrying: false, last: -1, playful, scareSeen: 0 });
+const newBrain = (x: number, z: number, playful: number): Brain => ({ x, z, head: 0, task: null, phase: "go", t: 0, chkT: 0, chkD: 99, done: false, carrying: false, last: -1, playful, scareSeen: 0, knock: null });
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const DUR: Record<ActName, [number, number]> = {
   admire: [3, 5], peek: [2, 3.2], chat: [3, 4.5], warm: [4, 6.5], hang: [3, 4.5], look: [3, 4.5], pet: [3, 4],
@@ -194,6 +196,9 @@ export function Elf({
         b.scareSeen = scareTs;
         const dg = walkers.get("dog") ?? [b.x - 1, b.z];
         const away = Math.atan2(b.x - dg[0], b.z - dg[1]);
+        // thrown clear of the dog, tumbling
+        b.knock = { t: 0, vx: Math.sin(away) * 4.6, vz: Math.cos(away) * 4.6, vy: 3.0, y: 0, spin: Math.random() > 0.5 ? 1 : -1 };
+        b.carrying = false;
         for (let k = 0; k < 10; k++) {
           const a = away + (Math.random() - 0.5) * 1.4;
           const x = Math.max(-11, Math.min(11, b.x + Math.sin(a) * 5));
@@ -209,6 +214,40 @@ export function Elf({
         b.chkT = 0;
         b.chkD = 99;
         b.done = false;
+      }
+      if (b.knock) {
+        const k = b.knock;
+        k.t += dts;
+        if (k.t < 0.9) {
+          k.vy -= 14 * dts;
+          k.y = Math.max(0, k.y + k.vy * dts);
+          const fr = k.y > 0 ? 1 : Math.exp(-dts * 5);
+          k.vx *= fr;
+          k.vz *= fr;
+          b.x += k.vx * dts;
+          b.z += k.vz * dts;
+          [b.x, b.z] = pushOut(b.x, b.z, 0.3);
+          f.rotation.x = -(k.t / 0.9) * Math.PI * 1.5 * k.spin;
+          f.rotation.z = Math.sin(k.t * 12) * 0.5;
+          L.rotation.z = -2.2 + Math.sin(k.t * 22) * 0.7;
+          R.rotation.z = 2.2 - Math.sin(k.t * 22) * 0.7;
+        } else if (k.t < 1.7) {
+          // flat on the snow, dazed
+          k.y = 0;
+          f.rotation.x = -Math.PI / 2 * k.spin;
+          f.position.y = 0.12;
+          L.rotation.z = -1.2;
+          R.rotation.z = 1.2;
+        } else if (k.t < 2.1) {
+          const u = (k.t - 1.7) / 0.4;
+          f.rotation.x = -Math.PI / 2 * k.spin * (1 - u);
+          f.position.y = 0.12 * (1 - u);
+        } else {
+          b.knock = null;
+        }
+        walkers.set(id.current, [b.x, b.z]);
+        m.position.set(b.x, k.y, b.z);
+        return;
       }
       if (!b.task) {
         b.task = pickTask(b);
@@ -966,7 +1005,7 @@ export function SantaFlight({
       return;
     }
     grp.visible = true;
-    grp.position.set(-40 + 80 * p, 7.6 + Math.sin(p * Math.PI * 3) * 1.4, -13 + Math.sin(p * Math.PI) * 3);
+    grp.position.set(-40 + 80 * p, 7.8 + Math.sin(p * Math.PI * 3) * 0.9, -7 + Math.sin(p * Math.PI) * 2);
     grp.rotation.z = Math.cos(p * Math.PI * 3) * 0.1;
   });
 
@@ -1024,6 +1063,7 @@ export function RoamingDog({ onActivate }: { onActivate: () => void }) {
   const mover = useRef<THREE.Group>(null);
   const speedRef = useRef(0);
   const nipRef = useRef(0);
+  const chk = useRef({ t: 0, x: 7.6, z: 0.8 });
   const st = useRef({ x: 7.6, z: 0.8, head: -2.2, mode: "idle" as DogMode, t: 0, dur: 2, tx: 7.6, tz: 0.8, key: "", cool: 0 });
 
   useEffect(() => () => void walkers.delete("dog"), []);
@@ -1057,6 +1097,21 @@ export function RoamingDog({ onActivate }: { onActivate: () => void }) {
         s.mode = "wander";
       }
       s.t = 0;
+    }
+
+    // boxed in? (barely moved in 1.4 s) -> give up and head somewhere else
+    chk.current.t += dts;
+    if (chk.current.t > 1.4) {
+      const moved = Math.hypot(s.x - chk.current.x, s.z - chk.current.z);
+      if (s.mode !== "idle" && moved < 0.35) {
+        const a = Math.random() * Math.PI * 2;
+        s.tx = Math.max(-11, Math.min(11, s.x + Math.cos(a) * 4));
+        s.tz = Math.max(-6, Math.min(6.5, s.z + Math.sin(a) * 4));
+        s.mode = "wander";
+        s.t = 0;
+        s.head += (Math.random() - 0.5) * 2.5;
+      }
+      chk.current = { t: 0, x: s.x, z: s.z };
     }
 
     let speed = 0;
@@ -1098,7 +1153,7 @@ export function RoamingDog({ onActivate }: { onActivate: () => void }) {
           const vx = s.x - ox;
           const vz = s.z - oz;
           const d = Math.hypot(vx, vz) || 0.001;
-          const reach = r + 1.5;
+          const reach = r + 1.0;
           if (d >= reach) continue;
           const w = (reach - d) / 1.0;
           const nx = vx / d;
@@ -1114,13 +1169,19 @@ export function RoamingDog({ onActivate }: { onActivate: () => void }) {
         speed = s.mode === "chase" ? 2.3 : 0.85;
         s.x += Math.sin(s.head) * speed * dts;
         s.z += Math.cos(s.head) * speed * dts;
-        [s.x, s.z] = pushOut(s.x, s.z, 0.75);
+        [s.x, s.z] = pushOut(s.x, s.z, 0.6);
         if (s.t > 14 && s.mode === "wander") {
           s.mode = "idle";
           s.dur = 1;
           s.t = 0;
         }
       }
+    }
+    if (speed > 1.5) {
+      walkers.forEach((p, key) => {
+        if (key === "dog") return;
+        if (Math.hypot(p[0] - s.x, p[1] - s.z) < 0.85 && (scare.get(key) ?? 0) < now) scare.set(key, now + 3);
+      });
     }
     speedRef.current = speed;
     nipRef.current = Math.max(0, nipRef.current - dts * 2.2);
