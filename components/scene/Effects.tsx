@@ -8,7 +8,8 @@ import * as THREE from "three";
 import type { Atmosphere } from "@/lib/types";
 import { makeSpriteTexture, softenPoints } from "@/lib/sprites";
 
-export type Quality = "high" | "low";
+/** low: plain; mid: + shadows & sparkles; high: + bloom post-processing */
+export type Quality = "high" | "mid" | "low";
 
 // ---- Sky dome + wrap-around aurora ------------------------------------
 const SKY_VERT = /* glsl */ `
@@ -347,7 +348,7 @@ function AtmosphereRigImpl({
         position={[7, 13, 9]}
         intensity={cfg.dir}
         color={cfg.dirC}
-        castShadow={quality === "high"}
+        castShadow={quality !== "low"}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-14}
         shadow-camera-right={14}

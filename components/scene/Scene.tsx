@@ -107,8 +107,8 @@ const DPR_HIGH: [number, number] = [1, 1.5];
 /** Memoised on its own: re-building the effect chain on a React re-render blanks/flashes the frame. */
 const Post = memo(function Post({ day }: { day: boolean }) {
   return (
-    <EffectComposer multisampling={2}>
-      <Bloom intensity={day ? 0.2 : 1.0} luminanceThreshold={day ? 1.05 : 0.85} luminanceSmoothing={0.3} mipmapBlur radius={0.75} />
+    <EffectComposer multisampling={0}>
+      <Bloom intensity={day ? 0.2 : 0.9} luminanceThreshold={day ? 1.05 : 0.9} luminanceSmoothing={0.3} />
       <Vignette offset={0.28} darkness={0.65} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
@@ -124,17 +124,17 @@ function Scene(props: SceneProps) {
   return (
     <Canvas
       camera={CAMERA}
-      shadows={props.quality === "high" ? "percentage" : false}
-      dpr={props.quality === "high" ? DPR_HIGH : 1}
+      shadows={props.quality !== "low" ? "percentage" : false}
+      dpr={props.quality !== "low" ? DPR_HIGH : 1}
       gl={GL}
       onPointerMissed={() => props.onSelectDeco(null)}
     >
       <AtmosphereRig mode={props.atmosphere} quality={props.quality} />
       <Ground />
       <Lanterns night={props.atmosphere !== "day"} />
-      {props.quality === "high" && <GroundSparkles />}
+      {props.quality !== "low" && <GroundSparkles />}
       {christmas && props.atmosphere !== "day" && <Fireworks />}
-      <Falling count={(christmas ? 1100 : 650) * (props.quality === "high" ? 1 : 0.5)} size={0.09} speed={christmas ? 1.1 : 0.8} />
+      <Falling count={(christmas ? 1100 : 650) * (props.quality !== "low" ? 1 : 0.5)} size={0.09} speed={christmas ? 1.1 : 0.8} />
       {christmas && <Falling count={160} size={0.16} speed={1.4} colored />}
       <ChristmasTree
         growth={christmas || props.fullGrown ? 1 : growth}

@@ -114,10 +114,10 @@ export default function GameApp() {
   });
   const [quality, setQuality] = useState<Quality>(() => {
     // client-only component, so storage / navigator are available here
-    const saved = localStorage.getItem("xmas.quality");
-    if (saved === "high" || saved === "low") return saved;
+    const saved = localStorage.getItem("xmas.quality2");
+    if (saved === "high" || saved === "mid" || saved === "low") return saved;
     const weak = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.hardwareConcurrency ?? 8) <= 4;
-    return weak ? "low" : "high";
+    return weak ? "low" : "mid";
   });
   const [shakeNonce, setShakeNonce] = useState(0);
   const [santaNonce, setSantaNonce] = useState(0);
@@ -818,15 +818,15 @@ export default function GameApp() {
           <button
             onClick={() =>
               setQuality((q) => {
-                const n = q === "high" ? "low" : "high";
-                localStorage.setItem("xmas.quality", n);
+                const n = q === "low" ? "mid" : q === "mid" ? "high" : "low";
+                localStorage.setItem("xmas.quality2", n);
                 return n;
               })
             }
             title="สลับคุณภาพกราฟิก (เครื่องช้าให้เลือกประหยัด)"
             className="pill self-center bg-white/10"
           >
-            ✨ {quality === "high" ? "กราฟิกสูง" : "กราฟิกประหยัด"}
+            ✨ {{ high: "กราฟิกสูง (เรืองแสง)", mid: "กราฟิกกลาง", low: "กราฟิกประหยัด" }[quality]}
           </button>
         </div>
 

@@ -107,7 +107,7 @@ export function Glitter({
           varying float vTw;
           void main() {
             float r = length(gl_PointCoord - 0.5) * 2.0;
-            float a = smoothstep(1.0, 0.0, r);
+            float a = 1.0 - smoothstep(0.0, 1.0, r);
             a *= a;
             gl_FragColor = vec4(uColor * (1.0 + a), a * vTw * uOpacity);
           }
