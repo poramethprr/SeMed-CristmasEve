@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { Line, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
 import { makeCandyTexture } from "@/lib/sprites";
+import { makeBoughGeometry, makeNeedleTexture } from "@/lib/treeKit";
 
 // ---- Log cabin with smoking chimney ------------------------------------
 const PUFFS = 6;
@@ -270,6 +271,12 @@ const MINIS: [number, number, number][] = [
   [6.6, 3.4, 1.0], [-9.2, 3.2, 0.9], [12, -4, 1.2], [-12.5, -5, 1.1], [3.8, -4.6, 0.8],
 ];
 export function MiniTrees() {
+  const needle = useMemo(() => {
+    const t = makeNeedleTexture();
+    t.repeat.set(3, 2);
+    return t;
+  }, []);
+  const boughs = useMemo(() => [makeBoughGeometry(0.85, 0.95, 1.1, 8), makeBoughGeometry(0.63, 0.95, 3.3, 9), makeBoughGeometry(0.41, 0.95, 5.2, 7)], []);
   const bulbs = useMemo(
     () =>
       Array.from({ length: 12 }, (_, i) => {
@@ -287,10 +294,9 @@ export function MiniTrees() {
             <cylinderGeometry args={[0.1, 0.13, 0.5, 20]} />
             <meshStandardMaterial color="#5a3a1e" />
           </mesh>
-          {[0, 1, 2].map((i) => (
-            <mesh key={i} position={[0, 0.8 + i * 0.5, 0]} castShadow>
-              <coneGeometry args={[0.85 - i * 0.22, 0.95, 20]} />
-              <meshStandardMaterial color="#1f7a4d" />
+          {boughs.map((g, i) => (
+            <mesh key={i} geometry={g} position={[0, 0.8 + i * 0.5, 0]} rotation={[0, k * 0.9 + i, 0]} castShadow receiveShadow>
+              <meshStandardMaterial map={needle} vertexColors roughness={0.9} />
             </mesh>
           ))}
           {bulbs.map(([bx, by, bz, c], i) => (

@@ -51,6 +51,15 @@ export function parseOrn(raw: string): {
 export const ornamentInfo = (t: ItemType) =>
   ORNAMENTS.find((o) => o.type === t) ?? ORNAMENTS[0];
 
+export const TOPPERS: { type: import("./types").TopperType; label: string; emoji: string }[] = [
+  { type: "star", label: "ดาว", emoji: "⭐" },
+  { type: "angel", label: "นางฟ้า", emoji: "👼" },
+  { type: "snowflake", label: "เกล็ดหิมะ", emoji: "❄️" },
+  { type: "bow", label: "โบว์", emoji: "🎀" },
+  { type: "heart", label: "หัวใจ", emoji: "❤️" },
+  { type: "crown", label: "มงกุฎ", emoji: "👑" },
+];
+
 export const ORNAMENT_COLORS = [
   "#e63946",
   "#f4a261",

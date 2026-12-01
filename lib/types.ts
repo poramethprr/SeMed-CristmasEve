@@ -12,6 +12,8 @@ export interface DbUser {
   last_fertilized_at: string | null;
 }
 
+export type TopperType = "star" | "angel" | "snowflake" | "bow" | "heart" | "crown";
+
 export interface DbTree {
   id: string;
   type: "community" | "personal";
@@ -20,6 +22,7 @@ export interface DbTree {
   fertilizer_count: number;
   votes_count: number;
   shake_count?: number;
+  topper?: TopperType;
 }
 
 export interface DbDeco {

@@ -83,7 +83,7 @@ export function makeBoughGeometry(radius: number, height: number, seed: number, 
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const t = (y + height / 2) / height; // 0 skirt … 1 top
+    const t = Math.min(1, Math.max(0, (y + height / 2) / height)); // 0 skirt … 1 top
     const th = Math.atan2(z, x);
     const lobe = 0.5 + 0.5 * Math.cos(lobes * th + seed);
     const lobe2 = 0.5 + 0.5 * Math.cos(lobes * 2.7 * th + seed * 2.1);
@@ -175,4 +175,89 @@ export function makeTerrainGeometry(radius = 17, seg = 110): THREE.BufferGeometr
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
+}
+
+const wrapCache = new Map<string, THREE.CanvasTexture>();
+/** gift-wrap paper: diagonal stripes, dots, snowflakes or plaid over a base colour */
+export function makeWrapTexture(base: string, accent: string, kind: number): THREE.CanvasTexture {
+  const key = `${base}|${accent}|${kind}`;
+  const hit = wrapCache.get(key);
+  if (hit) return hit;
+  const tex = canvasTex(128, (ctx) => {
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = accent;
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.55;
+    const k = ((kind % 4) + 4) % 4;
+    if (k === 0) {
+      ctx.lineWidth = 9;
+      for (let i = -128; i < 256; i += 32) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + 128, 128);
+        ctx.stroke();
+      }
+    } else if (k === 1) {
+      for (let y = 0; y < 128; y += 32)
+        for (let x = 0; x < 128; x += 32) {
+          ctx.beginPath();
+          ctx.arc(x + 16 + ((y / 32) % 2) * 16 - 8, y + 16, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+    } else if (k === 2) {
+      ctx.lineWidth = 3;
+      for (let y = 16; y < 128; y += 64)
+        for (let x = 16; x < 128; x += 64) {
+          for (let a = 0; a < 3; a++) {
+            ctx.beginPath();
+            ctx.moveTo(x + Math.cos((a * Math.PI) / 3) * 14, y + Math.sin((a * Math.PI) / 3) * 14);
+            ctx.lineTo(x - Math.cos((a * Math.PI) / 3) * 14, y - Math.sin((a * Math.PI) / 3) * 14);
+            ctx.stroke();
+          }
+        }
+    } else {
+      ctx.fillRect(0, 0, 128, 14);
+      ctx.fillRect(0, 64, 128, 14);
+      ctx.fillRect(0, 0, 14, 128);
+      ctx.fillRect(64, 0, 14, 128);
+    }
+    ctx.globalAlpha = 1;
+    // paper grain + soft crease shading
+    const r = rng(key.length * 31 + kind);
+    for (let i = 0; i < 700; i++) {
+      ctx.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)";
+      ctx.fillRect(r() * 128, r() * 128, 2, 2);
+    }
+  });
+  wrapCache.set(key, tex);
+  return tex;
+}
+
+let knit: THREE.CanvasTexture | null = null;
+/** grey V-knit stitches (multiply with a colour) */
+export function makeKnitTexture(): THREE.CanvasTexture {
+  if (knit) return knit;
+  knit = canvasTex(128, (ctx) => {
+    ctx.fillStyle = "#c9c9c9";
+    ctx.fillRect(0, 0, 128, 128);
+    for (let row = 0; row < 16; row++)
+      for (let col = 0; col < 16; col++) {
+        const x = col * 8 + (row % 2) * 4;
+        const y = row * 8;
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = "rgba(255,255,255,0.55)";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 2, y + 7);
+        ctx.lineTo(x + 4, y);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(0,0,0,0.28)";
+        ctx.beginPath();
+        ctx.moveTo(x + 4.6, y + 0.5);
+        ctx.lineTo(x + 6.4, y + 7);
+        ctx.stroke();
+      }
+  });
+  return knit;
 }

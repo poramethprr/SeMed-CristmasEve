@@ -35,7 +35,7 @@ import {
   getTimeOverrideActive,
   type EventPhase,
 } from "@/lib/eventTime";
-import { ORNAMENTS, ORNAMENT_COLORS, PROP_MESSAGES, ornamentInfo, packOrn } from "@/lib/items";
+import { ORNAMENTS, ORNAMENT_COLORS, TOPPERS, PROP_MESSAGES, ornamentInfo, packOrn } from "@/lib/items";
 import { OrnamentIcon } from "./OrnamentIcons";
 import { OrnamentEditor } from "./OrnamentEditor";
 import { AtmosphereThumb, FinishThumb, GarlandThumb, LightThumb, SizeThumb } from "./Thumbs";
@@ -51,6 +51,7 @@ import type {
   OrnFinish,
   OrnSize,
   Tool,
+  TopperType,
 } from "@/lib/types";
 
 type Tab = "community" | "personal" | "gallery" | "wishes";
@@ -387,6 +388,18 @@ export default function GameApp() {
     confetti({ particleCount: 25, spread: 50, origin: { y: 0.6 }, scalar: 0.8, shapes: ["circle"], colors: ["#ff5d8f", "#ff9ebb"] });
   }
 
+  async function chooseTopper(t: TopperType) {
+    const sb = getSupabase();
+    if (!sb || !tree || tree.type !== "personal" || tree.owner_id !== userId) return;
+    const before = tree;
+    setTree({ ...tree, topper: t });
+    const { error } = await sb.from("trees").update({ topper: t }).eq("id", tree.id);
+    if (error) {
+      setTree(before);
+      push(/topper|column|schema/i.test(error.message) ? "ยังไม่ได้เปิดฟีเจอร์ยอดต้นไม้ — รัน supabase/schema.sql ใหม่" : error.message);
+    }
+  }
+
   function shakeTree() {
     setShakeNonce((n) => n + 1);
     const sb = getSupabase();
@@ -436,6 +449,7 @@ export default function GameApp() {
       <Scene
         tree={tree}
         decos={decos}
+        topper={tree?.type === "personal" ? tree.topper ?? "star" : "star"}
         phase={phase}
         atmosphere={atmosphere}
         lightMode={lightMode}
@@ -744,6 +758,19 @@ export default function GameApp() {
               ))}
             </div>
           </div>
+          {tree?.type === "personal" && tree.owner_id === userId && (
+            <div>
+              <div className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-white/55">ยอดต้นไม้</div>
+              <div className="flex gap-1">
+                {TOPPERS.map((tp) => (
+                  <button key={tp.type} onClick={() => chooseTopper(tp.type)} data-active={(tree.topper ?? "star") === tp.type} className="thumb !p-1" title={tp.label}>
+                    <span className="text-2xl leading-none">{tp.emoji}</span>
+                    <span>{tp.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <div className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-white/55">สายระย้า</div>
             <div className="flex gap-1">

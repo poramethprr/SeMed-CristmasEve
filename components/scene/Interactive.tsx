@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
+import { makeWrapTexture } from "@/lib/treeKit";
 
 export function Interactive({
   position,
@@ -51,39 +52,47 @@ export function Interactive({
 }
 
 export function GiftBox({ color, ribbon, s = 1 }: { color: string; ribbon: string; s?: number }) {
-  const rib = <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.35} />;
+  const wrap = useMemo(() => makeWrapTexture(color, ribbon, color.charCodeAt(1) + color.charCodeAt(3)), [color, ribbon]);
+  const rib = <meshStandardMaterial color={ribbon} roughness={0.28} metalness={0.4} emissive={ribbon} emissiveIntensity={0.08} />;
   return (
     <group scale={s}>
-      <RoundedBox args={[0.6, 0.56, 0.6]} radius={0.035} smoothness={4} position={[0, 0.28, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={color} roughness={0.42} metalness={0.08} />
+      <RoundedBox args={[0.6, 0.56, 0.6]} radius={0.04} smoothness={5} position={[0, 0.28, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={wrap} roughness={0.5} metalness={0.05} />
       </RoundedBox>
-      <RoundedBox args={[0.65, 0.12, 0.65]} radius={0.03} smoothness={4} position={[0, 0.58, 0]} castShadow>
-        <meshStandardMaterial color={color} roughness={0.4} metalness={0.08} />
+      <RoundedBox args={[0.66, 0.13, 0.66]} radius={0.035} smoothness={5} position={[0, 0.59, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={wrap} roughness={0.45} metalness={0.05} />
       </RoundedBox>
-      <mesh position={[0, 0.28, 0]}>
-        <boxGeometry args={[0.1, 0.57, 0.62]} />
+      <mesh position={[0, 0.28, 0]} castShadow>
+        <boxGeometry args={[0.1, 0.575, 0.625]} />
         {rib}
       </mesh>
-      <mesh position={[0, 0.28, 0]}>
-        <boxGeometry args={[0.62, 0.57, 0.1]} />
+      <mesh position={[0, 0.28, 0]} castShadow>
+        <boxGeometry args={[0.625, 0.575, 0.1]} />
         {rib}
       </mesh>
-      <mesh position={[0, 0.58, 0]}>
-        <boxGeometry args={[0.1, 0.13, 0.66]} />
+      <mesh position={[0, 0.595, 0]}>
+        <boxGeometry args={[0.1, 0.14, 0.675]} />
         {rib}
       </mesh>
-      <mesh position={[0, 0.58, 0]}>
-        <boxGeometry args={[0.66, 0.13, 0.1]} />
+      <mesh position={[0, 0.595, 0]}>
+        <boxGeometry args={[0.675, 0.14, 0.1]} />
         {rib}
       </mesh>
+      {/* big satin bow */}
       {[-1, 1].map((d) => (
-        <mesh key={d} position={[d * 0.1, 0.72, 0]} rotation={[0, 0, d * 0.5]} castShadow>
-          <torusGeometry args={[0.1, 0.028, 10, 22]} />
+        <mesh key={d} position={[d * 0.13, 0.76, 0]} rotation={[0.25, 0, d * 0.7]} scale={[1.15, 1, 0.55]} castShadow>
+          <torusGeometry args={[0.1, 0.034, 12, 24]} />
           {rib}
         </mesh>
       ))}
-      <mesh position={[0, 0.68, 0]}>
-        <sphereGeometry args={[0.05, 14, 10]} />
+      {[-1, 1].map((d) => (
+        <mesh key={`t${d}`} position={[d * 0.07, 0.7, 0.07]} rotation={[0.9, 0, d * 0.35]}>
+          <boxGeometry args={[0.07, 0.2, 0.012]} />
+          {rib}
+        </mesh>
+      ))}
+      <mesh position={[0, 0.72, 0]} castShadow>
+        <sphereGeometry args={[0.055, 16, 12]} />
         {rib}
       </mesh>
     </group>

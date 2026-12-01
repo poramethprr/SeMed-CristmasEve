@@ -151,6 +151,10 @@ end $$;
 -- shake counter (shown on the presentation screen)
 alter table public.trees add column if not exists shake_count int not null default 0;
 
+-- tree-top ornament chosen by the owner of a personal tree
+alter table public.trees add column if not exists topper text not null default 'star'
+  check (topper in ('star','angel','snowflake','bow','heart','crown'));
+
 create or replace function public.shake_tree(p_tree_id uuid) returns int
 language sql security definer set search_path = public as $$
   update public.trees set shake_count = shake_count + 1

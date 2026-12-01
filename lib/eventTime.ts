@@ -13,6 +13,9 @@ export const EVENT_START = new Date("2026-12-01T00:00:00+07:00");
 /** Dec 25, 2026 00:00 (UTC+7) — Christmas finale, trees auto-max. */
 export const CHRISTMAS_START = new Date("2026-12-25T00:00:00+07:00");
 
+/** Dec 24, 2026 00:00 (UTC+7) — every tree is fully grown from here, leaving a day to decorate. */
+export const FULL_GROWTH_START = new Date("2026-12-24T00:00:00+07:00");
+
 export type EventPhase = "PRE_EVENT" | "GROWING_PHASE" | "CHRISTMAS_DAY";
 
 /** Visual growth ceiling before Christmas Day (fraction 0..1). */
@@ -70,7 +73,7 @@ export function canDecorate(): boolean {
 
 /**
  * Visual growth 0..1 for a tree.
- * - CHRISTMAS_DAY: always 1 (auto-max, regardless of counters).
+ * - From Dec 24: always 1 (auto-max, regardless of counters).
  * - Otherwise: grows with water + fertilizer, capped at 85%.
  *   Fertilizer counts a bit more than water.
  */
@@ -79,7 +82,7 @@ export function getGrowth(
   fertilizerCount: number,
   now?: Date | number,
 ): number {
-  if (getEventPhase(now) === "CHRISTMAS_DAY") return 1;
+  if (nowMs(now) >= FULL_GROWTH_START.getTime()) return 1;
   const effort = Math.max(0, waterCount) + Math.max(0, fertilizerCount) * 1.5;
   const raw = Math.min(1, effort / ACTIONS_FOR_CAP);
   // Small seedling baseline (0.12) so the tree is never invisible.

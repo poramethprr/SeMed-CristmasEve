@@ -16,6 +16,7 @@ import type {
   GarlandMode,
   CameraPresetName,
   DbDeco,
+  TopperType,
   DbTree,
   Fx,
   LightMode,
@@ -73,6 +74,7 @@ function CameraRig({ preset }: { preset: { name: CameraPresetName; nonce: number
 export interface SceneProps {
   tree: DbTree | null;
   decos: DbDeco[];
+  topper: TopperType;
   phase: EventPhase;
   atmosphere: Atmosphere;
   lightMode: LightMode;
@@ -121,6 +123,7 @@ export default function Scene(props: SceneProps) {
         growth={christmas || props.fullGrown ? 1 : growth}
         christmas={christmas}
         decos={props.decos}
+        topper={props.topper}
         lightMode={props.lightMode}
         garland={props.garland}
         shakeNonce={props.shakeNonce}

@@ -5,9 +5,10 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Billboard, Sparkles } from "@react-three/drei";
 import { makeSpriteTexture } from "@/lib/sprites";
 import * as THREE from "three";
-import { Ornament, makeStarGeometry } from "./OrnamentModels";
+import { Ornament } from "./OrnamentModels";
 import { makeBarkTexture, makeBoughGeometry, makeNeedleTexture } from "@/lib/treeKit";
-import type { DbDeco, Fx, GarlandMode, LightMode } from "@/lib/types";
+import { Topper } from "./Toppers";
+import type { DbDeco, Fx, GarlandMode, LightMode, TopperType } from "@/lib/types";
 
 // ---- Tree profile (local units, before growth scaling) -----------------
 const MAX_TIERS = 7;
@@ -111,6 +112,7 @@ export interface TreeProps {
   growth: number; // 0..1
   christmas: boolean;
   decos: DbDeco[];
+  topper: TopperType;
   lightMode: LightMode;
   garland: GarlandMode;
   shakeNonce: number;
@@ -127,6 +129,7 @@ export function ChristmasTree({
   growth,
   christmas,
   decos,
+  topper,
   lightMode,
   garland,
   shakeNonce,
@@ -142,7 +145,7 @@ export function ChristmasTree({
   const shakeSparks = useRef<THREE.Group>(null);
   const waterSparks = useRef<THREE.Group>(null);
   const feedSparks = useRef<THREE.Group>(null);
-  const starRef = useRef<THREE.Mesh>(null);
+  const starRef = useRef<THREE.Group>(null);
   const shakeT = useRef(0);
   const fxT = useRef(0);
 
@@ -150,7 +153,6 @@ export function ChristmasTree({
   const topY = topYFor(tiers);
   const scale = 0.45 + 0.55 * growth;
   const halo = useMemo(() => makeSpriteTexture("glow"), []);
-  const bigStar = useMemo(() => makeStarGeometry(0.42, 0.18, 0.12), []);
   const boughs = useMemo(
     () => Array.from({ length: MAX_TIERS }, (_, i) => makeBoughGeometry(tierR(i), TIER_H, i * 1.7 + 1, 9 + (i % 3))),
     [],
@@ -190,7 +192,8 @@ export function ChristmasTree({
     if (starRef.current) {
       const p = 1 + Math.sin(clock.elapsedTime * 3) * 0.08;
       starRef.current.scale.setScalar(p);
-      starRef.current.rotation.y += dt * 0.8;
+      if (topper !== "angel" && topper !== "bow") starRef.current.rotation.y += dt * 0.8;
+      else starRef.current.rotation.y = Math.sin(clock.elapsedTime * 0.8) * 0.35;
     }
   });
 
@@ -348,35 +351,24 @@ export function ChristmasTree({
           />
         ))}
 
-      {/* golden star — Christmas Day only */}
-      {christmas && (
-        <group position={[0, topY + 0.3, 0]}>
-          <mesh ref={starRef} geometry={bigStar}>
-            <meshStandardMaterial
-              color="#ffd23f"
-              emissive="#ffb703"
-              emissiveIntensity={3.2}
-              metalness={0.5}
-              roughness={0.25}
-            />
-          </mesh>
-          <pointLight color="#ffd23f" intensity={8} distance={8} />
-          <Billboard>
-            <mesh>
-              <planeGeometry args={[2.2, 2.2]} />
-              <meshBasicMaterial
-                map={halo}
-                color={[2, 1.5, 0.4]}
-                transparent
-                blending={THREE.AdditiveBlending}
-                depthWrite={false}
-                toneMapped={false}
-              />
-            </mesh>
-          </Billboard>
-          <Sparkles count={25} scale={1.8} size={6} speed={0.6} color="#ffe27a" />
+      {/* tree-top ornament */}
+      <group position={[0, topY, 0]}>
+        <group ref={starRef}>
+          <Topper type={topper} />
         </group>
-      )}
+        {topper === "star" && (
+          <group position={[0, 0.3, 0]}>
+            <pointLight color="#ffd23f" intensity={christmas ? 8 : 4} distance={8} />
+            <Billboard>
+              <mesh>
+                <planeGeometry args={[2.2, 2.2]} />
+                <meshBasicMaterial map={halo} color={[2, 1.5, 0.4]} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+              </mesh>
+            </Billboard>
+            <Sparkles count={25} scale={1.8} size={6} speed={0.6} color="#ffe27a" />
+          </group>
+        )}
+      </group>
 
       {/* effects */}
       <group ref={shakeSparks} visible={false} position={[0, 3, 0]}>

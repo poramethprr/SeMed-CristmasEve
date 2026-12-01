@@ -5,9 +5,9 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { makeSpriteTexture, softenPoints } from "@/lib/sprites";
 import { Sparkles } from "@react-three/drei";
-import { makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
+import { makeKnitTexture, makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
-import { Elf, Reindeer } from "./Characters";
+import { DROP_SLOTS, Elf, Reindeer, drops } from "./Characters";
 import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
 import { PROP_MESSAGES } from "@/lib/items";
 
@@ -32,7 +32,7 @@ export function Ground() {
     return t;
   }, []);
   const boughs = useMemo(
-    () => [makeBoughGeometry(1.15, 1.3, 2.3, 9), makeBoughGeometry(0.88, 1.15, 4.1, 10), makeBoughGeometry(0.6, 1.0, 6.7, 8)],
+    () => [makeBoughGeometry(1.2, 1.3, 2.3, 9), makeBoughGeometry(1.0, 1.2, 4.1, 10), makeBoughGeometry(0.78, 1.1, 6.7, 8), makeBoughGeometry(0.52, 1.0, 8.9, 7)],
     [],
   );
   return (
@@ -51,12 +51,12 @@ export function Ground() {
         </mesh>
       ))}
       {PINES.map(([x, z, k], i) => (
-        <group key={i} position={[x, 0, z]} scale={k} rotation={[0, i * 1.3, 0]}>
+        <group key={i} position={[x, 0, z]} scale={[k * (0.88 + (i % 4) * 0.07), k * (0.82 + ((i * 3) % 5) * 0.11), k * (0.88 + (i % 4) * 0.07)]} rotation={[((i % 3) - 1) * 0.025, i * 1.3, ((i % 2) - 0.5) * 0.04]}>
           <mesh position={[0, 0.45, 0]} castShadow>
             <cylinderGeometry args={[0.14, 0.22, 0.9, 10]} />
             <meshStandardMaterial color="#4b2f19" roughness={1} />
           </mesh>
-          {[0.55, 1.35, 2.05].map((y, j) => (
+          {[0.5, 1.2, 1.85, 2.45].map((y, j) => (
             <mesh key={j} geometry={boughs[j]} position={[0, y + 0.65, 0]} castShadow receiveShadow>
               <meshStandardMaterial map={needle} vertexColors roughness={0.9} />
             </mesh>
@@ -316,6 +316,12 @@ function BootStocking({ x, color, patch, delay = 0 }: { x: number; color: string
       }),
     [],
   );
+  const knit = useMemo(() => {
+    const k = makeKnitTexture().clone();
+    k.repeat.set(5, 6);
+    k.needsUpdate = true;
+    return k;
+  }, []);
   const sway = useRef<THREE.Group>(null);
   const pop = useRef<THREE.Group>(null);
   const age = useRef(0);
@@ -342,8 +348,8 @@ function BootStocking({ x, color, patch, delay = 0 }: { x: number; color: string
           <meshStandardMaterial color="#e9b824" metalness={0.8} roughness={0.3} />
         </mesh>
         {/* knitted body */}
-        <mesh geometry={geo} position={[0, 0, -0.08]} castShadow>
-          <meshStandardMaterial color={color} roughness={0.95} />
+        <mesh geometry={geo} position={[0, 0, -0.08]} castShadow receiveShadow>
+          <meshStandardMaterial color={color} map={knit} bumpMap={knit} bumpScale={0.9} roughness={0.95} />
         </mesh>
         {/* heel + toe patches */}
         <mesh position={[-0.17, -1.03, 0.11]} scale={[1, 1.2, 0.3]}>
@@ -427,6 +433,53 @@ function Mantel({ wishes }: { wishes: { id: string; color: string }[] }) {
   );
 }
 
+const DROP_COLORS: [string, string][] = [["#d62828", "#ffd166"], ["#2a9d8f", "#ffffff"], ["#3a86ff", "#ff7eb6"], ["#8338ec", "#ffd166"], ["#f4a261", "#d62828"], ["#ff7eb6", "#ffffff"]];
+
+/** gifts the elves carry over and set down; they pop in, stay a while, then are tidied away */
+function DroppedGifts() {
+  const refs = useRef<(THREE.Group | null)[]>([]);
+  useFrame(() => {
+    const now = performance.now() / 1000;
+    for (let i = 0; i < DROP_SLOTS; i++) {
+      const g = refs.current[i];
+      const d = drops[i];
+      if (!g) continue;
+      if (!d) {
+        g.visible = false;
+        continue;
+      }
+      const age = now - d.born;
+      if (age > 40) {
+        drops[i] = null;
+        g.visible = false;
+        continue;
+      }
+      const c1 = 1.70158;
+      const k = Math.min(1, age / 0.6);
+      const pop = k >= 1 ? 1 : 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+      const out = age > 38 ? Math.max(0, (40 - age) / 2) : 1;
+      g.visible = true;
+      g.position.set(d.x, 0, d.z);
+      g.scale.setScalar(Math.max(0.001, pop * out) * 0.9);
+    }
+  });
+  return (
+    <>
+      {DROP_COLORS.map(([c, r], i) => (
+        <group
+          key={i}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          visible={false}
+        >
+          <GiftBox color={c} ribbon={r} />
+        </group>
+      ))}
+    </>
+  );
+}
+
 export function SceneProps({
   onMessage,
   onOpenWishes,
@@ -502,9 +555,10 @@ export function SceneProps({
       <StringLights />
       <MiniTrees />
 
+      <DroppedGifts />
       {/* elves */}
-      <Elf mode="walk" suit="#1f9d55" hat="#d62828" center={[0, 0, -0.5]} radius={3.4} speed={0.38} onTalk={say("elf")} />
-      <Elf mode="walk" gift suit="#d62828" hat="#1f9d55" center={[5, 0, 3]} radius={1.6} speed={-0.5} phase={0.4} onTalk={say("elf")} />
+      <Elf mode="walk" suit="#1f9d55" hat="#d62828" center={[0, 0, -0.5]} onTalk={say("elf")} />
+      <Elf mode="walk" gift suit="#d62828" hat="#1f9d55" center={[5, 0, 3]} phase={0.4} onTalk={say("elf")} />
       <Elf mode="wave" suit="#2563eb" hat="#fde047" center={[-4.4, 0, 5.2]} onTalk={say("elf")} />
       <Elf mode="dance" suit="#c026d3" hat="#22c55e" center={[-2.6, 0, 5.4]} phase={0.7} onTalk={say("elf")} />
     </>
