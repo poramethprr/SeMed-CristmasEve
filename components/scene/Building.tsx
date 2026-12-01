@@ -78,24 +78,64 @@ function Hedge({ w, d, x, y, z, flowers = false }: { w: number; d: number; x: nu
 }
 
 function Person({ p, color, s = 1, skirt = false }: { p: [number, number, number]; color: string; s?: number; skirt?: boolean }) {
+  const pants = skirt ? "#262a33" : "#2b3140";
   return (
     <group position={p} scale={s}>
-      <mesh position={[0, 0.42, 0]} castShadow>
-        <capsuleGeometry args={[0.045, 0.34, 4, 8]} />
-        <meshStandardMaterial color={skirt ? "#262a33" : "#2b3140"} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.78, 0]} castShadow>
-        <capsuleGeometry args={[0.1, 0.3, 4, 10]} />
+      {/* two legs + shoes */}
+      {[-0.045, 0.045].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, 0.3, 0]} castShadow>
+            <capsuleGeometry args={[0.04, 0.3, 4, 8]} />
+            <meshStandardMaterial color={pants} roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.03, 0.025]} castShadow>
+            <boxGeometry args={[0.075, 0.06, 0.15]} />
+            <meshStandardMaterial color="#16120f" roughness={0.6} />
+          </mesh>
+        </group>
+      ))}
+      {skirt && (
+        <mesh position={[0, 0.52, 0]} castShadow>
+          <cylinderGeometry args={[0.09, 0.15, 0.2, 14]} />
+          <meshStandardMaterial color={pants} roughness={0.9} />
+        </mesh>
+      )}
+      {/* torso + arms */}
+      <mesh position={[0, 0.74, 0]} castShadow>
+        <capsuleGeometry args={[0.1, 0.26, 4, 12]} />
         <meshStandardMaterial color={color} roughness={0.7} />
       </mesh>
-      <mesh position={[0, 1.08, 0]} castShadow>
-        <sphereGeometry args={[0.085, 14, 12]} />
+      {[-1, 1].map((k) => (
+        <group key={k} position={[k * 0.135, 0.86, 0]} rotation={[0, 0, k * 0.1]}>
+          <mesh position={[0, -0.17, 0]} castShadow>
+            <capsuleGeometry args={[0.032, 0.26, 4, 8]} />
+            <meshStandardMaterial color={color} roughness={0.7} />
+          </mesh>
+          <mesh position={[0, -0.36, 0]}>
+            <sphereGeometry args={[0.035, 10, 8]} />
+            <meshStandardMaterial color="#e8c3a0" roughness={0.7} />
+          </mesh>
+        </group>
+      ))}
+      {/* neck, head, hair */}
+      <mesh position={[0, 0.98, 0]}>
+        <cylinderGeometry args={[0.035, 0.04, 0.06, 10]} />
         <meshStandardMaterial color="#e8c3a0" roughness={0.7} />
       </mesh>
-      <mesh position={[0, 1.12, -0.01]} scale={[1, 0.7, 1]}>
-        <sphereGeometry args={[0.09, 12, 10]} />
+      <mesh position={[0, 1.07, 0]} castShadow>
+        <sphereGeometry args={[0.085, 16, 14]} />
+        <meshStandardMaterial color="#e8c3a0" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 1.1, -0.02]} scale={[1, 0.8, 1]}>
+        <sphereGeometry args={[0.09, 14, 12]} />
         <meshStandardMaterial color="#1c1612" roughness={0.9} />
       </mesh>
+      {[-0.03, 0.03].map((x) => (
+        <mesh key={x} position={[x, 1.08, 0.078]}>
+          <sphereGeometry args={[0.009, 6, 6]} />
+          <meshBasicMaterial color="#1c1612" />
+        </mesh>
+      ))}
     </group>
   );
 }

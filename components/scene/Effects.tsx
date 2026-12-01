@@ -349,7 +349,7 @@ function AtmosphereRigImpl({
         intensity={cfg.dir}
         color={cfg.dirC}
         castShadow={quality !== "low"}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={quality === "high" ? [2048, 2048] : [1024, 1024]}
         shadow-camera-left={-14}
         shadow-camera-right={14}
         shadow-camera-top={14}

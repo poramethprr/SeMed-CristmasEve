@@ -137,9 +137,9 @@ export function Cabin({ onActivate }: { onActivate: () => void }) {
       {/* eave fairy lights */}
       {Array.from({ length: 11 }, (_, i) => (
         <mesh key={i} position={[-1.8 + i * 0.36, 2.02, 1.52]}>
-          <sphereGeometry args={[0.05, 22, 16]} />
+          <sphereGeometry args={[0.05, 10, 8]} />
           <meshBasicMaterial
-            color={new THREE.Color(["#ff4d4d", "#ffd84d", "#4dd2ff", "#7dff6b", "#ff7ee0"][i % 5]).multiplyScalar(3)}
+            color={["#ff4d4d", "#ffd84d", "#4dd2ff", "#7dff6b", "#ff7ee0"][i % 5]}
             toneMapped={false}
           />
         </mesh>
@@ -260,7 +260,7 @@ export function StringLights() {
         <Line key={i} points={c} color="#1c1f2b" lineWidth={1.2} />
       ))}
       <instancedMesh ref={mesh} args={[undefined, undefined, points.length]} frustumCulled={false}>
-        <sphereGeometry args={[0.075, 22, 16]} />
+        <sphereGeometry args={[0.075, 12, 8]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
     </group>
@@ -278,6 +278,9 @@ export function MiniTrees() {
     return t;
   }, []);
   const boughs = useMemo(() => [makeBoughGeometry(0.85, 0.95, 1.1, 8), makeBoughGeometry(0.63, 0.95, 3.3, 9), makeBoughGeometry(0.41, 0.95, 5.2, 7)], []);
+  // shared geometry + 5 shared materials for every little bulb (was a new geometry/material each)
+  const bulbGeo = useMemo(() => new THREE.SphereGeometry(0.045, 10, 8), []);
+  const bulbMats = useMemo(() => PALETTE.map((c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(3), toneMapped: false })), []);
   const bulbs = useMemo(
     () =>
       Array.from({ length: 12 }, (_, i) => {
@@ -300,11 +303,8 @@ export function MiniTrees() {
               <meshStandardMaterial map={needle} vertexColors roughness={0.9} />
             </mesh>
           ))}
-          {bulbs.map(([bx, by, bz, c], i) => (
-            <mesh key={i} position={[bx, by + 0.2, bz]}>
-              <sphereGeometry args={[0.045, 22, 16]} />
-              <meshBasicMaterial color={new THREE.Color(c).multiplyScalar(3)} toneMapped={false} />
-            </mesh>
+          {bulbs.map(([bx, by, bz], i) => (
+            <mesh key={i} position={[bx, by + 0.2, bz]} geometry={bulbGeo} material={bulbMats[i % 5]} />
           ))}
           <mesh position={[0, 2.3, 0]}>
             <octahedronGeometry args={[0.12]} />

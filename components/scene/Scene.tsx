@@ -72,6 +72,22 @@ function DirectorRig({ shot }: { shot: number }) {
   return null;
 }
 
+/** the shadow map is the costliest pass (it redraws everything that casts); the village is mostly still,
+ *  so refresh it every few frames instead of every frame */
+function ShadowThrottle({ every }: { every: number }) {
+  const n = useRef(0);
+  useFrame(({ gl }) => {
+    const sm = gl.shadowMap;
+    if (sm.autoUpdate) {
+      sm.autoUpdate = false;
+      sm.needsUpdate = true;
+    }
+    n.current = (n.current + 1) % every;
+    if (n.current === 0) sm.needsUpdate = true;
+  });
+  return null;
+}
+
 function CameraRig({ preset }: { preset: { name: CameraPresetName; nonce: number } }) {
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const goal = useRef<{ pos: THREE.Vector3; look: THREE.Vector3 } | null>(null);
@@ -165,6 +181,7 @@ function Scene(props: SceneProps) {
       onPointerMissed={() => props.onSelectDeco(null)}
     >
       <AtmosphereRig mode={props.atmosphere} quality={props.quality} />
+      {props.quality !== "low" && <ShadowThrottle every={props.quality === "high" ? 2 : 3} />}
       <Ground />
       <Lanterns night={props.atmosphere !== "day"} />
       {props.quality !== "low" && <GroundSparkles />}
