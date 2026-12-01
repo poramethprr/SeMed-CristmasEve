@@ -48,7 +48,7 @@ export function Elf({
     if (mode === "walk") {
       const a = t * speed;
       m.position.set(center[0] + Math.cos(a) * radius, 0, center[2] + Math.sin(a) * radius);
-      m.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+      m.rotation.y = -a + (speed < 0 ? Math.PI : 0);
       f.position.y = Math.abs(Math.sin(t * 9)) * 0.07;
       L.rotation.x = gift ? -1.1 : Math.sin(t * 9) * 0.7;
       R.rotation.x = gift ? -1.1 : -Math.sin(t * 9) * 0.7;

@@ -61,7 +61,7 @@ function CameraRig({ preset }: { preset: { name: CameraPresetName; nonce: number
       enablePan={false}
       enableDamping
       dampingFactor={0.08}
-      minDistance={3}
+      minDistance={4}
       maxDistance={34}
       maxPolarAngle={Math.PI / 2.05}
       // user input cancels a running preset animation
@@ -103,7 +103,7 @@ export default function Scene(props: SceneProps) {
 
   return (
     <Canvas
-      camera={{ position: PRESETS.overview.pos, fov: 50, near: 0.1, far: 200 }}
+      camera={{ position: PRESETS.overview.pos, fov: 50, near: 0.4, far: 160 }}
       shadows={props.quality === "high"}
       dpr={props.quality === "high" ? [1, 2] : 1}
       gl={{ powerPreference: "high-performance" }}

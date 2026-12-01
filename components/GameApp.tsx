@@ -118,6 +118,7 @@ export default function GameApp() {
   const [shakeNonce, setShakeNonce] = useState(0);
   const [santaNonce, setSantaNonce] = useState(0);
   const [dockOpen, setDockOpen] = useState(false);
+  const [dockHidden, setDockHidden] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [fx, setFx] = useState<Fx>({ kind: "water", nonce: 0 });
   const [toolType, setToolType] = useState<ItemType | null>(null);
@@ -578,8 +579,11 @@ export default function GameApp() {
                 <>🎁 ของประดับ {dockOpen ? "▾" : "▴"}</>
               )}
             </button>
+            <button onClick={() => setDockHidden((h) => !h)} className="glass pill pointer-events-auto max-sm:!hidden" data-active={!dockHidden}>
+              🎁 {dockHidden ? "แสดงแถบแต่งต้นไม้ ▴" : "ซ่อนแถบแต่งต้นไม้ ▾"}
+            </button>
             <div
-              className={`${dockOpen ? "flex" : "hidden"} glass rise-in pointer-events-auto max-w-full flex-col gap-2 rounded-3xl p-2.5 sm:flex`}
+              className={`${dockOpen ? "flex" : "hidden"} glass rise-in pointer-events-auto max-w-full flex-col gap-2 rounded-3xl p-2.5 ${dockHidden ? "sm:!hidden" : "sm:flex"}`}
             >
               <div className="flex gap-1.5 overflow-x-auto pb-1 pt-1 [scrollbar-width:thin]">
                 {ORNAMENTS.map((o) => (

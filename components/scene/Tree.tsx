@@ -230,15 +230,53 @@ export function ChristmasTree({
   const grab = (id: string) => {
     if (!canDragDeco(id)) return;
     dragId.current = id;
+    lastLocal.current = null;
+    onSurface.current = false;
     document.body.style.cursor = "grabbing";
     setOrbit(false); // stop the camera orbiting while dragging
   };
 
+  const lastLocal = useRef<THREE.Vector3 | null>(null);
+  const onSurface = useRef(false);
   const handleMove = (e: ThreeEvent<PointerEvent>) => {
     if (!dragId.current) return;
     const p = surfacePoint(e);
-    if (p) onDragMove(dragId.current, p);
+    if (p) {
+      onSurface.current = true;
+      lastLocal.current = new THREE.Vector3(...p);
+      onDragMove(dragId.current, p);
+    }
   };
+
+  // off the foliage the ornament floats freely on a plane facing the camera
+  useEffect(() => {
+    const move = (ev: PointerEvent) => {
+      if (!dragId.current || !group.current) return;
+      if (onSurface.current) {
+        onSurface.current = false;
+        return;
+      }
+      const { camera, gl, raycaster } = getState();
+      const rect = gl.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const anchor = group.current.localToWorld((lastLocal.current ?? new THREE.Vector3(0, 2, 1.5)).clone());
+      const normal = camera.getWorldDirection(new THREE.Vector3());
+      const hit = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(normal, anchor), hit)) return;
+      const l = group.current.worldToLocal(hit);
+      l.y = Math.min(7, Math.max(0.3, l.y));
+      const r = Math.hypot(l.x, l.z);
+      if (r > 5) {
+        l.x *= 5 / r;
+        l.z *= 5 / r;
+      }
+      lastLocal.current = l.clone();
+      onDragMove(dragId.current, [l.x, l.y, l.z]);
+    };
+    window.addEventListener("pointermove", move);
+    return () => window.removeEventListener("pointermove", move);
+  }, [getState, onDragMove]);
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     if (!placing) return;

@@ -4,6 +4,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { parseOrn } from "@/lib/items";
+import { makeSpriteTexture } from "@/lib/sprites";
 import type { DbDeco, OrnFinish } from "@/lib/types";
 
 export function makeStarGeometry(outer: number, inner: number, depth: number) {
@@ -35,6 +36,9 @@ function makeHeartGeometry() {
 }
 
 /** glossy / matte / glitter material parameters */
+let _glow: THREE.Texture | null = null;
+const glowTex = () => (_glow ??= makeSpriteTexture("glow"));
+
 function finishProps(finish: OrnFinish, color: string) {
   if (finish === "m") return { metalness: 0, roughness: 0.85 };
   if (finish === "t")
@@ -341,10 +345,9 @@ export function Ornament({
         )}
 
         {selected && (
-          <mesh>
-            <sphereGeometry args={[0.24, 12, 10]} />
-            <meshBasicMaterial color="#fff6a8" transparent opacity={0.35} depthWrite={false} />
-          </mesh>
+          <sprite scale={[0.9, 0.9, 0.9]} renderOrder={5}>
+            <spriteMaterial map={glowTex()} color="#fff1a0" transparent opacity={0.85} depthWrite={false} depthTest={false} blending={THREE.AdditiveBlending} />
+          </sprite>
         )}
         {/* generous invisible hit target */}
         <mesh

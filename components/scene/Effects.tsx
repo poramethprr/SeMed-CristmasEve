@@ -353,7 +353,8 @@ export function AtmosphereRig({
         shadow-camera-bottom={-14}
         shadow-camera-near={1}
         shadow-camera-far={40}
-        shadow-bias={-0.0004}
+        shadow-bias={-0.0008}
+        shadow-normalBias={0.05}
       />
       {/* procedural reflections so baubles & bells look metallic (no HDR download) */}
       <Environment resolution={128} environmentIntensity={cfg.env}>

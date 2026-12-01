@@ -96,10 +96,10 @@ export function OrnamentEditor({
             <span className="w-9 text-right tabular-nums text-white/70">{Math.round(o.rot)}°</span>
           </Row>
           <Row label="สูง–ต่ำ">
-            <input type="range" min={0.8} max={5.6} step={0.02} value={deco.pos_y} onChange={(e) => setPolar(r, th, Number(e.target.value))} className="flex-1 accent-amber-300" />
+            <input type="range" min={0.3} max={7} step={0.02} value={deco.pos_y} onChange={(e) => setPolar(r, th, Number(e.target.value))} className="flex-1 accent-amber-300" />
           </Row>
           <Row label="เข้า–ออก">
-            <input type="range" min={0.05} max={2.1} step={0.02} value={r} onChange={(e) => setPolar(Number(e.target.value), th, deco.pos_y)} className="flex-1 accent-amber-300" />
+            <input type="range" min={0.05} max={5} step={0.02} value={r} onChange={(e) => setPolar(Number(e.target.value), th, deco.pos_y)} className="flex-1 accent-amber-300" />
           </Row>
           <Row label="รอบต้นไม้">
             <input
