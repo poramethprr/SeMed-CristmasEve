@@ -41,7 +41,7 @@ export function Dog({ speedRef, nipRef }: { speedRef?: MutableRefObject<number>;
     }
     if (tail.current) {
       tail.current.rotation.y = Math.sin(t * (9 + sp * 6)) * 0.55;
-      tail.current.rotation.z = 0.9 + Math.sin(t * 2.1) * 0.1;
+      tail.current.rotation.z = -0.9 + Math.sin(t * 2.1) * 0.1;
     }
     // heavy breathing: the big belly heaves
     if (body.current) body.current.scale.set(1, 1 + Math.sin(t * 2.4) * 0.025, 1 + Math.sin(t * 2.4) * 0.03);
@@ -118,8 +118,8 @@ export function Dog({ speedRef, nipRef }: { speedRef?: MutableRefObject<number>;
       ))}
 
       {/* tail: thick, curled up and wagging */}
-      <group ref={tail} position={[-0.9, 0.78, 0]} rotation={[0, 0, 0.9]}>
-        <mesh position={[-0.18, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+      <group ref={tail} position={[-0.56, 0.74, 0]} rotation={[0, 0, -0.9]}>
+        <mesh position={[-0.2, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <capsuleGeometry args={[0.065, 0.3, 6, 12]} />
           {black}
         </mesh>
