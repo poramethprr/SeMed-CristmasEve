@@ -8,10 +8,13 @@ import * as THREE from "three";
 import { makeSpriteTexture } from "@/lib/sprites";
 import { makeFurTexture, makeKnitTexture } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
+import { Dog } from "./Dog";
 import { CABIN, OBSTACLES, POIS, pushOut, type Act } from "@/lib/obstacles";
 
 // walkers keep apart so they never pass through each other
-const walkers = new Map<string, [number, number]>();
+export const walkers = new Map<string, [number, number]>();
+/** elf id -> time (s) until which it is running from the dog */
+export const scare = new Map<string, number>();
 
 // ---- gifts the elves set down (shown by <DroppedGifts/>) ---------------
 export interface Drop {
@@ -54,8 +57,9 @@ interface Brain {
   carrying: boolean;
   last: number;
   playful: number;
+  scareSeen: number;
 }
-const newBrain = (x: number, z: number, playful: number): Brain => ({ x, z, head: 0, task: null, phase: "go", t: 0, chkT: 0, chkD: 99, done: false, carrying: false, last: -1, playful });
+const newBrain = (x: number, z: number, playful: number): Brain => ({ x, z, head: 0, task: null, phase: "go", t: 0, chkT: 0, chkD: 99, done: false, carrying: false, last: -1, playful, scareSeen: 0 });
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const DUR: Record<ActName, [number, number]> = {
   admire: [3, 5], peek: [2, 3.2], chat: [3, 4.5], warm: [4, 6.5], hang: [3, 4.5], look: [3, 4.5], pet: [3, 4],
@@ -183,6 +187,29 @@ export function Elf({
       // a little life of its own: wander to places, fetch gifts, warm up, wave, dance…
       const dts = Math.min(dt, 0.05);
       const b = (brain.current ??= newBrain(center[0], center[2], playful));
+      // the dog got us: bolt away from it
+      const scareTs = scare.get(id.current) ?? 0;
+      const scared = scareTs > performance.now() / 1000;
+      if (scared && scareTs !== b.scareSeen) {
+        b.scareSeen = scareTs;
+        const dg = walkers.get("dog") ?? [b.x - 1, b.z];
+        const away = Math.atan2(b.x - dg[0], b.z - dg[1]);
+        for (let k = 0; k < 10; k++) {
+          const a = away + (Math.random() - 0.5) * 1.4;
+          const x = Math.max(-11, Math.min(11, b.x + Math.sin(a) * 5));
+          const z = Math.max(-7, Math.min(7.5, b.z + Math.cos(a) * 5));
+          const [qx, qz] = pushOut(x, z, 0.7);
+          if (Math.hypot(qx - x, qz - z) < 0.01 || k === 9) {
+            b.task = { act: "look", tx: x, tz: z, fx: null, fz: null, dur: 0.3 };
+            break;
+          }
+        }
+        b.phase = "go";
+        b.t = 0;
+        b.chkT = 0;
+        b.chkD = 99;
+        b.done = false;
+      }
       if (!b.task) {
         b.task = pickTask(b);
         b.phase = "go";
@@ -249,10 +276,10 @@ export function Elf({
             avoid(ox, oz, r);
           }
           walkers.forEach((o, k) => {
-            if (k !== id.current) avoid(o[0], o[1], 0.35);
+            if (k !== id.current) avoid(o[0], o[1], k === "dog" ? 0.5 : 0.35);
           });
           turnTo(Math.atan2(ux + ax, uz + az), 4.5);
-          const v = b.carrying ? 0.85 : 1.05;
+          const v = scared ? 2.2 : b.carrying ? 0.85 : 1.05;
           b.x += Math.sin(b.head) * v * dts;
           b.z += Math.cos(b.head) * v * dts;
           [b.x, b.z] = pushOut(b.x, b.z, 0.3);
@@ -330,6 +357,11 @@ export function Elf({
       }
 
       if (b.carrying && b.phase === "go") L.rotation.x = R.rotation.x = -1.1;
+      if (scared) {
+        L.rotation.set(0, 0, -2.5);
+        R.rotation.set(0, 0, 2.5);
+        f.position.y = Math.abs(Math.sin(t * 16)) * 0.1;
+      }
       if (giftRef.current) giftRef.current.visible = b.carrying;
       walkers.set(id.current, [b.x, b.z]);
       m.position.set(b.x, 0, b.z);
@@ -981,6 +1013,130 @@ export function SantaFlight({
           />
         </mesh>
       </Billboard>
+    </group>
+  );
+}
+
+type DogMode = "idle" | "wander" | "chase";
+
+/** The office dog: waddles about, and every so often chases an elf and nips at its heels. */
+export function RoamingDog({ onActivate }: { onActivate: () => void }) {
+  const mover = useRef<THREE.Group>(null);
+  const speedRef = useRef(0);
+  const nipRef = useRef(0);
+  const st = useRef({ x: 7.6, z: 0.8, head: -2.2, mode: "idle" as DogMode, t: 0, dur: 2, tx: 7.6, tz: 0.8, key: "", cool: 0 });
+
+  useEffect(() => () => void walkers.delete("dog"), []);
+
+  useFrame((_, dt) => {
+    const m = mover.current;
+    if (!m) return;
+    const s = st.current;
+    const dts = Math.min(dt, 0.05);
+    s.t += dts;
+    s.cool = Math.max(0, s.cool - dts);
+    const now = performance.now() / 1000;
+
+    if (s.mode === "idle" && s.t > s.dur) {
+      const elves = [...walkers.entries()].filter(([k]) => k !== "dog");
+      if (elves.length && s.cool <= 0 && Math.random() < 0.55) {
+        const [key] = elves[Math.floor(Math.random() * elves.length)];
+        s.mode = "chase";
+        s.key = key;
+      } else {
+        for (let k = 0; k < 12; k++) {
+          const x = (Math.random() - 0.5) * 20;
+          const z = -5 + Math.random() * 11;
+          const [qx, qz] = pushOut(x, z, 1.1);
+          if (Math.hypot(qx - x, qz - z) < 0.01) {
+            s.tx = x;
+            s.tz = z;
+            break;
+          }
+        }
+        s.mode = "wander";
+      }
+      s.t = 0;
+    }
+
+    let speed = 0;
+    if (s.mode !== "idle") {
+      let gx = s.tx;
+      let gz = s.tz;
+      if (s.mode === "chase") {
+        const e = walkers.get(s.key);
+        if (!e || s.t > 9) {
+          s.mode = "idle";
+          s.dur = 1.5;
+          s.t = 0;
+        } else {
+          gx = e[0];
+          gz = e[1];
+        }
+      }
+      const dx = gx - s.x;
+      const dz = gz - s.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      if (s.mode === "chase" && dist < 0.95) {
+        // got one! a quick lunge, the elf yelps and bolts
+        scare.set(s.key, now + 2.6);
+        nipRef.current = 1;
+        s.mode = "idle";
+        s.dur = 2.2;
+        s.t = 0;
+        s.cool = 4;
+      } else if (s.mode === "wander" && dist < 0.4) {
+        s.mode = "idle";
+        s.dur = 2.5 + Math.random() * 4;
+        s.t = 0;
+      } else if (s.mode !== "idle") {
+        const ux = dx / dist;
+        const uz = dz / dist;
+        let ax = 0;
+        let az = 0;
+        for (const [ox, oz, r] of OBSTACLES) {
+          const vx = s.x - ox;
+          const vz = s.z - oz;
+          const d = Math.hypot(vx, vz) || 0.001;
+          const reach = r + 1.5;
+          if (d >= reach) continue;
+          const w = (reach - d) / 1.0;
+          const nx = vx / d;
+          const nz = vz / d;
+          const side = -nz * ux + nx * uz >= 0 ? 1 : -1;
+          ax += (nx * 0.9 + -nz * side) * w;
+          az += (nz * 0.9 + nx * side) * w;
+        }
+        const want = Math.atan2(ux + ax, uz + az);
+        const dh = Math.atan2(Math.sin(want - s.head), Math.cos(want - s.head));
+        const rate = s.mode === "chase" ? 4.5 : 2.6;
+        s.head += Math.max(-rate * dts, Math.min(rate * dts, dh));
+        speed = s.mode === "chase" ? 2.3 : 0.85;
+        s.x += Math.sin(s.head) * speed * dts;
+        s.z += Math.cos(s.head) * speed * dts;
+        [s.x, s.z] = pushOut(s.x, s.z, 0.75);
+        if (s.t > 14 && s.mode === "wander") {
+          s.mode = "idle";
+          s.dur = 1;
+          s.t = 0;
+        }
+      }
+    }
+    speedRef.current = speed;
+    nipRef.current = Math.max(0, nipRef.current - dts * 2.2);
+    walkers.set("dog", [s.x, s.z]);
+    m.position.set(s.x, 0, s.z);
+    // the model faces +x; heading is measured from +z
+    m.rotation.y = s.head - Math.PI / 2;
+  });
+
+  return (
+    <group ref={mover}>
+      <Interactive position={[0, 0, 0]} sparkle="#ffd166" onActivate={onActivate}>
+        <group scale={1.0}>
+          <Dog speedRef={speedRef} nipRef={nipRef} />
+        </group>
+      </Interactive>
     </group>
   );
 }

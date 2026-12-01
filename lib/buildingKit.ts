@@ -300,3 +300,45 @@ export function makePlainWallTexture(): THREE.CanvasTexture {
   }, true);
   return plain;
 }
+
+let sideText: THREE.CanvasTexture | null = null;
+/** the embossed lettering along the roof edge of the side wall */
+export function makeSideTextTexture(): THREE.CanvasTexture {
+  if (sideText) return sideText;
+  sideText = tex(2048, 128, (ctx) => {
+    ctx.clearRect(0, 0, 2048, 128);
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `bold 84px ${FONT}`;
+    ctx.fillText("อาคาร 20 ปี ศูนย์วิจัยทางการแพทย์อาชีวเวชศาสตร์ไทย", 1024, 70);
+  });
+  return sideText;
+}
+
+let stone: THREE.CanvasTexture | null = null;
+/** veined grey stone cladding */
+export function makeStoneTexture(): THREE.CanvasTexture {
+  if (stone) return stone;
+  stone = tex(256, 256, (ctx) => {
+    ctx.fillStyle = "#a59f98";
+    ctx.fillRect(0, 0, 256, 256);
+    let s = 41;
+    const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < 160; i++) {
+      ctx.strokeStyle = r() > 0.5 ? "rgba(255,255,255,0.13)" : "rgba(70,62,56,0.2)";
+      ctx.lineWidth = 1 + r() * 3;
+      ctx.beginPath();
+      let x = r() * 256;
+      let y = r() * 256;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 5; k++) {
+        x += (r() - 0.3) * 60;
+        y += (r() - 0.5) * 40;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  });
+  return stone;
+}

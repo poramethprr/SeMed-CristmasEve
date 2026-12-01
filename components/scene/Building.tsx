@@ -2,12 +2,15 @@
 
 import { useMemo } from "react";
 import * as THREE from "three";
+import { makeSpriteTexture } from "@/lib/sprites";
 import {
   makeBlueGlassTexture,
   makeNameTexture,
   makePlainWallTexture,
+  makeSideTextTexture,
   makeSignTexture,
   makeSlatTexture,
+  makeStoneTexture,
 } from "@/lib/buildingKit";
 
 const YELLOW = "#f2c200";
@@ -136,11 +139,43 @@ function AC({ x, y }: { x: number; y: number }) {
   );
 }
 
+/** a stack of cut-out layers = embossed lettering (alphaTest keeps the edges crisp) */
+function Relief({ map, w, h, layers = 6, depth = 0.012, back, front, glow = false }: { map: THREE.Texture; w: number; h: number; layers?: number; depth?: number; back: [number, number, number]; front: [number, number, number]; glow?: boolean }) {
+  return (
+    <>
+      {Array.from({ length: layers }, (_, k) => {
+        const f = layers === 1 ? 1 : k / (layers - 1);
+        const col = new THREE.Color().setRGB(back[0] + (front[0] - back[0]) * f, back[1] + (front[1] - back[1]) * f, back[2] + (front[2] - back[2]) * f);
+        return (
+          <mesh key={k} position={[0, 0, 0.02 + k * depth]}>
+            <planeGeometry args={[w, h]} />
+            <meshBasicMaterial map={map} alphaTest={0.45} color={col} toneMapped={!(glow && k === layers - 1)} />
+          </mesh>
+        );
+      })}
+    </>
+  );
+}
+
+const FLOOR_Y = 6.15; // centre of the louvred volume
+const BODY_Z0 = 3.0; // front face
+const BODY_D = 6.8; // depth of the main body
+const BODY_ZC = BODY_Z0 - BODY_D / 2;
+
 /** The SEMed building, standing behind the village. Front faces +z. */
 export function Building({ onActivate }: { onActivate: () => void }) {
   const slat = useMemo(() => makeSlatTexture(), []);
   const name = useMemo(() => makeNameTexture(), []);
   const sign = useMemo(() => makeSignTexture(), []);
+  const sideText = useMemo(() => makeSideTextTexture(), []);
+  const halo = useMemo(() => makeSpriteTexture("glow"), []);
+  const stone = useMemo(() => {
+    const t = makeStoneTexture().clone();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1.5, 2);
+    t.needsUpdate = true;
+    return t;
+  }, []);
   const wall = useMemo(() => {
     const t = makePlainWallTexture().clone();
     t.repeat.set(2, 2);
@@ -164,6 +199,9 @@ export function Building({ onActivate }: { onActivate: () => void }) {
   );
 
   const cream = <meshStandardMaterial color={CREAM} map={wall} roughness={0.92} />;
+  const rail = (
+    <meshStandardMaterial color="#2c3238" roughness={0.5} metalness={0.4} />
+  );
   return (
     <group
       onClick={(e) => {
@@ -173,19 +211,19 @@ export function Building({ onActivate }: { onActivate: () => void }) {
       onPointerOver={() => (document.body.style.cursor = "pointer")}
       onPointerOut={() => (document.body.style.cursor = "")}
     >
-      {/* paved plaza (with a thick base so it never floats over the sunken edge of the field) */}
-      <mesh position={[0, -0.5, 1.0]} receiveShadow>
-        <boxGeometry args={[17, 1.2, 9.4]} />
+      {/* paved plaza (thick base so it never floats over the sunken edge of the field) */}
+      <mesh position={[0, -0.5, -2.1]} receiveShadow>
+        <boxGeometry args={[14, 1.2, 14.4]} />
         <meshStandardMaterial color="#d6d3cc" roughness={0.95} />
       </mesh>
-      {[-6, -3, 0, 3, 6].map((x) => (
-        <mesh key={x} position={[x, 0.13, 4.2]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.03, 5]} />
+      {[-5, -2.5, 0, 2.5, 5].map((x) => (
+        <mesh key={x} position={[x, 0.13, 3.6]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.03, 2.2]} />
           <meshBasicMaterial color="#b9b5ab" />
         </mesh>
       ))}
 
-      {/* ===== ground floor: a real open lobby behind glass ===== */}
+      {/* ===== ground floor: open lobby behind glass, solid rooms behind it ===== */}
       <mesh position={[0, 0.08, 0]} receiveShadow>
         <boxGeometry args={[6.2, 0.16, 3.8]} />
         <meshStandardMaterial color="#b9a27a" roughness={0.5} />
@@ -198,13 +236,20 @@ export function Building({ onActivate }: { onActivate: () => void }) {
         <boxGeometry args={[6.1, 3.5, 0.3]} />
         <meshStandardMaterial color="#efe2c4" emissive="#ffcf94" emissiveIntensity={0.4} roughness={0.9} />
       </mesh>
-      <mesh position={[-3.15, 1.8, 0]} castShadow>
-        <boxGeometry args={[0.3, 3.6, 4]} />
+      {[-3.15, 3.15].map((x) => (
+        <mesh key={x} position={[x, 1.8, 0]} castShadow>
+          <boxGeometry args={[0.3, 3.6, 4]} />
+          {cream}
+        </mesh>
+      ))}
+      <mesh position={[0, 1.8, -2.95]} castShadow>
+        <boxGeometry args={[6.6, 3.6, 1.9]} />
         {cream}
       </mesh>
-      <mesh position={[3.15, 1.8, 0]} castShadow>
-        <boxGeometry args={[0.3, 3.6, 4]} />
-        {cream}
+      {/* grey stone panel + windows on the rear ground-floor side */}
+      <mesh position={[-3.34, 1.7, -2.95]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[1.8, 3.0]} />
+        <meshStandardMaterial map={stone} roughness={0.9} />
       </mesh>
       {/* reception desk, pendants, plants, people */}
       <mesh position={[-0.3, 0.55, -0.9]}>
@@ -292,7 +337,6 @@ export function Building({ onActivate }: { onActivate: () => void }) {
           </mesh>
         </group>
       ))}
-      {/* downlights under the overhang */}
       {[-3, -1.8, -0.6, 0.6, 1.8, 3].map((x) => (
         <mesh key={x} position={[x, 3.74, 2.6]} rotation={[Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.09, 14]} />
@@ -321,25 +365,24 @@ export function Building({ onActivate }: { onActivate: () => void }) {
         <planeGeometry args={[2.7, 0.55]} />
         <meshStandardMaterial color="#3d8fc4" metalness={0.75} roughness={0.08} emissive="#14507e" emissiveIntensity={0.35} />
       </mesh>
-      <Hedge w={3.4} d={0.7} x={0.8} y={0} z={4.7} flowers />
-      {/* little crowd */}
+      <Hedge w={3.4} d={0.7} x={0.8} y={0} z={4.4} flowers />
       <Person p={[-2.4, 0.38, 3.7]} color="#3a86ff" s={1.05} />
       <Person p={[-1.7, 0.38, 3.9]} color="#f4f1e8" s={1} skirt />
-      <Person p={[-0.6, 0.0, 5.6]} color="#c1121f" s={1.02} />
-      <Person p={[5.2, 0.0, 4.9]} color="#2a9d8f" s={1} />
-      <Person p={[5.6, 0.0, 5.1]} color="#f4a261" s={0.95} skirt />
+      <Person p={[-0.6, 0.0, 5.1]} color="#c1121f" s={1.02} />
+      <Person p={[5.0, 0.0, 4.4]} color="#2a9d8f" s={1} />
+      <Person p={[5.4, 0.0, 4.6]} color="#f4a261" s={0.95} skirt />
 
-      {/* ===== upper volume: louvred grey cladding, cantilevered forward ===== */}
-      <mesh position={[0, 6.15, 0.45]} castShadow>
-        <boxGeometry args={[7.4, 4.8, 5.1]} />
+      {/* ===== main body: 3 floors above the lobby, louvred on the front ===== */}
+      <mesh position={[0, FLOOR_Y, BODY_ZC]} castShadow>
+        <boxGeometry args={[7.4, 4.8, BODY_D]} />
         {cream}
       </mesh>
-      <mesh position={[0, 6.15, 3.13]}>
+      <mesh position={[0, FLOOR_Y, BODY_Z0 + 0.13]}>
         <planeGeometry args={[7.4, 4.8]} />
         <meshStandardMaterial map={slat} bumpMap={slat} bumpScale={2.2} roughness={0.55} metalness={0.2} />
       </mesh>
       {/* the two leaves, real relief */}
-      <group position={[0, 6.15, 3.14]}>
+      <group position={[0, FLOOR_Y, BODY_Z0 + 0.14]}>
         <mesh geometry={leaf1} castShadow receiveShadow>
           <meshPhysicalMaterial color="#dccb97" roughness={0.45} metalness={0.15} clearcoat={0.5} clearcoatRoughness={0.4} />
         </mesh>
@@ -353,103 +396,136 @@ export function Building({ onActivate }: { onActivate: () => void }) {
       </group>
       {/* gold edge trim */}
       {[[0, 3.78], [0, 8.52]].map(([x, y], i) => (
-        <mesh key={i} position={[x, y, 3.1]} castShadow>
+        <mesh key={i} position={[x, y, BODY_Z0 + 0.1]} castShadow>
           <boxGeometry args={[7.5, i ? 0.14 : 0.18, 0.3]} />
           <meshStandardMaterial color="#d9c58f" roughness={0.45} metalness={0.2} />
         </mesh>
       ))}
       {[-3.72, 3.72].map((x) => (
-        <mesh key={x} position={[x, 6.15, 3.1]}>
+        <mesh key={x} position={[x, FLOOR_Y, BODY_Z0 + 0.1]}>
           <boxGeometry args={[0.1, 4.8, 0.3]} />
           <meshStandardMaterial color="#d9c58f" roughness={0.45} metalness={0.2} />
         </mesh>
       ))}
-      {/* glowing SEMed sign */}
-      <mesh position={[2.35, 7.85, 3.33]}>
-        <planeGeometry args={[2.1, 1.05]} />
-        <meshBasicMaterial map={sign} transparent toneMapped={false} color={[1.9, 1.55, 0.9]} />
-      </mesh>
-      <pointLight position={[2.35, 7.6, 4.0]} color="#ffc65a" intensity={3} distance={4} />
+      {/* glowing embossed SEMed sign with a warm halo on the wall */}
+      <group position={[2.35, 7.85, BODY_Z0 + 0.32]}>
+        <mesh position={[0, 0, 0.005]}>
+          <planeGeometry args={[3.4, 1.9]} />
+          <meshBasicMaterial map={halo} color={[1.6, 0.8, 0.15]} transparent opacity={0.7} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        </mesh>
+        <Relief map={sign} w={2.1} h={1.05} layers={9} depth={0.014} back={[0.3, 0.2, 0.02]} front={[1.9, 1.6, 0.95]} glow />
+      </group>
+      <pointLight position={[2.35, 7.6, 4.2]} color="#ffc65a" intensity={3} distance={4} />
 
-      {/* left side wall with real windows + AC units */}
-      <group position={[-3.76, 6.15, 0.45]} rotation={[0, -Math.PI / 2, 0]}>
+      {/* left side wall: 3 floors of windows, a balcony with railing, a recessed balcony */}
+      <group position={[-3.76, FLOOR_Y, BODY_ZC]} rotation={[0, -Math.PI / 2, 0]}>
         <mesh>
-          <planeGeometry args={[5.2, 4.8]} />
+          <planeGeometry args={[BODY_D, 4.8]} />
           <meshStandardMaterial map={wall} roughness={0.92} />
         </mesh>
-        {[-1.7, 0.1, 1.9].flatMap((lx, i) =>
-          [-1.2, 1.15].map((ly, j) => <Win key={`${i}${j}`} x={lx} y={ly} w={1.2} h={0.85} lit={(i * 3 + j * 5) % 4 !== 0} />),
+        {/* floor 5 and 4: two wide windows each */}
+        {[-1.7, 0.1].flatMap((lx, i) =>
+          [1.6, 0.05].map((ly, j) => <Win key={`a${i}${j}`} x={lx + 0.4} y={ly} w={1.5} h={0.9} lit={(i + j) % 2 === 0} />),
         )}
-        <AC x={-1.7} y={-0.15} />
-        <AC x={1.9} y={2.05} />
+        {/* recessed balcony at the back, floor 4 */}
+        <mesh position={[-2.8, 0.05, 0.12]}>
+          <boxGeometry args={[1.5, 1.5, 0.1]} />
+          <meshStandardMaterial color="#6a6354" roughness={0.9} />
+        </mesh>
+        <mesh position={[-2.8, 0.05, 0.19]}>
+          <planeGeometry args={[1.2, 1.25]} />
+          <meshStandardMaterial color="#3b4a52" metalness={0.5} roughness={0.15} emissive="#ffb84a" emissiveIntensity={0.35} />
+        </mesh>
+        {[-3.4, -3.15, -2.9, -2.65, -2.4, -2.15].map((lx) => (
+          <mesh key={lx} position={[lx + 0.35, -0.5, 0.23]}>
+            <boxGeometry args={[0.02, 0.45, 0.02]} />
+            {rail}
+          </mesh>
+        ))}
+        {/* floor 3: windows + a projecting balcony near the front */}
+        <Win x={-1.5} y={-1.6} w={1.5} h={0.85} lit />
+        <Win x={0.1} y={-1.6} w={1.0} h={0.85} lit={false} />
+        <mesh position={[2.0, -1.0, 0.45]} castShadow>
+          <boxGeometry args={[1.9, 0.14, 0.8]} />
+          <meshStandardMaterial color="#e6e0cd" roughness={0.9} />
+        </mesh>
+        {[1.15, 1.45, 1.75, 2.05, 2.35, 2.65, 2.95].map((lx) => (
+          <mesh key={lx} position={[lx, -0.72, 0.8]}>
+            <boxGeometry args={[0.02, 0.5, 0.02]} />
+            {rail}
+          </mesh>
+        ))}
+        <mesh position={[2.0, -0.47, 0.8]}>
+          <boxGeometry args={[1.9, 0.03, 0.03]} />
+          {rail}
+        </mesh>
+        <Win x={2.0} y={-1.7} w={1.1} h={1.3} lit tone="#3a4046" />
+        <AC x={-1.5} y={-0.85} />
+        <AC x={0.1} y={0.8} />
       </group>
 
-      {/* roof slab, parapet, set-back top floor, rooftop details */}
-      <mesh position={[0, 8.68, 0.5]} castShadow>
-        <boxGeometry args={[7.7, 0.2, 5.5]} />
+      {/* roof slab, parapet with embossed lettering, rooftop planting */}
+      <mesh position={[0, 8.68, BODY_ZC]} castShadow>
+        <boxGeometry args={[7.7, 0.2, BODY_D + 0.2]} />
         <meshStandardMaterial color="#d8d2bd" roughness={0.9} />
       </mesh>
-      <mesh position={[-1.2, 9.55, -0.6]} castShadow>
-        <boxGeometry args={[5, 1.6, 3.2]} />
-        {cream}
+      {[-3.7, 3.7].map((x) => (
+        <mesh key={x} position={[x, 9.05, BODY_ZC]} castShadow>
+          <boxGeometry args={[0.18, 0.55, BODY_D]} />
+          <meshStandardMaterial color="#d8d2bd" roughness={0.9} />
+        </mesh>
+      ))}
+      <mesh position={[0, 9.05, BODY_ZC - BODY_D / 2 + 0.09]} castShadow>
+        <boxGeometry args={[7.4, 0.55, 0.18]} />
+        <meshStandardMaterial color="#d8d2bd" roughness={0.9} />
       </mesh>
-      <mesh position={[-1.2, 10.4, -0.6]}>
-        <boxGeometry args={[5.2, 0.14, 3.4]} />
-        <meshStandardMaterial color="#cfc8b3" roughness={0.9} />
-      </mesh>
-      <group position={[-3.76, 9.55, -0.6]} rotation={[0, -Math.PI / 2, 0]}>
-        {[-0.9, 0.9].map((lx) => (
-          <Win key={lx} x={lx} y={0} w={1.1} h={0.7} lit={lx > 0} />
-        ))}
+      <group position={[-3.82, 9.05, BODY_ZC]} rotation={[0, -Math.PI / 2, 0]}>
+        <Relief map={sideText} w={BODY_D - 0.4} h={0.45} layers={4} depth={0.012} back={[0.28, 0.28, 0.26]} front={[0.55, 0.55, 0.52]} />
       </group>
-      {[[-3.1, 3.0], [-2.4, 3.15], [2.9, 3.05]].map(([x, z], i) => (
+      {[[-3.0, 2.4], [-3.0, 1.5], [3.0, 2.2], [3.0, -2.0], [-3.0, -2.4]].map(([x, z], i) => (
         <group key={i} position={[x, 8.78, z]}>
           <mesh position={[0, 0.12, 0]}>
             <cylinderGeometry args={[0.17, 0.13, 0.24, 14]} />
             <meshStandardMaterial color="#cfc9b8" />
           </mesh>
           <mesh position={[0, 0.55, 0]} scale={[1, 1.3, 1]} castShadow>
-            <icosahedronGeometry args={[0.28 - i * 0.02, 1]} />
+            <icosahedronGeometry args={[0.28 - (i % 2) * 0.04, 1]} />
             <meshStandardMaterial color="#3c8b45" roughness={1} />
           </mesh>
         </group>
       ))}
-      <mesh position={[-3.4, 11.3, -1.5]}>
-        <cylinderGeometry args={[0.02, 0.02, 1.8, 6]} />
-        <meshStandardMaterial color="#9aa0a8" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <mesh position={[-3.4, 12.25, -1.5]}>
-        <sphereGeometry args={[0.05, 8, 6]} />
-        <meshBasicMaterial color={[3, 0.2, 0.2]} toneMapped={false} />
-      </mesh>
 
-      {/* ===== rear tower (olive) + lower wing, with windows ===== */}
-      <mesh position={[4.7, 5.2, -1.4]} castShadow>
-        <boxGeometry args={[2.4, 10.4, 3.4]} />
+      {/* ===== rear: dark stairwell, olive tower and a lower wing ===== */}
+      <mesh position={[0.3, 4.4, BODY_Z0 - BODY_D - 0.55]} castShadow>
+        <boxGeometry args={[6.2, 8.8, 1.1]} />
+        <meshStandardMaterial color="#3d4a3f" roughness={0.9} />
+      </mesh>
+      <mesh position={[0.3, 4.7, BODY_Z0 - BODY_D - 1.8]} castShadow>
+        <boxGeometry args={[7.0, 9.4, 1.6]} />
         <meshStandardMaterial color={OLIVE} map={wall} roughness={0.9} />
       </mesh>
-      <group position={[4.9, 5.2, 0.34]}>
-        {[-3.9, -2.2, -0.5, 1.2, 2.9, 4.5].map((y, i) => (
-          <Win key={y} x={0} y={y} w={1.0} h={0.8} lit={i % 3 !== 1} tone="#3a3a30" />
+      <group position={[-3.26, 4.7, BODY_Z0 - BODY_D - 1.8]} rotation={[0, -Math.PI / 2, 0]}>
+        {[-3.6, -1.8, 0, 1.8, 3.6].map((y, i) => (
+          <Win key={y} x={0} y={y} w={0.8} h={1.2} lit={i % 3 !== 1} tone="#3a3a30" />
         ))}
       </group>
-      <mesh position={[4.7, 10.55, -1.4]}>
-        <boxGeometry args={[2.6, 0.18, 3.6]} />
+      <mesh position={[0.3, 9.45, BODY_Z0 - BODY_D - 1.8]}>
+        <boxGeometry args={[7.2, 0.16, 1.8]} />
         <meshStandardMaterial color="#cfc8b3" roughness={0.9} />
       </mesh>
-      {[4.1, 5.2].map((x) => (
-        <mesh key={x} position={[x, 11.15, -2.2]} castShadow>
-          <cylinderGeometry args={[0.38, 0.38, 1.0, 20]} />
+      {[-1.2, 0.2].map((x) => (
+        <mesh key={x} position={[x, 10.0, BODY_Z0 - BODY_D - 1.8]} castShadow>
+          <cylinderGeometry args={[0.38, 0.38, 0.95, 20]} />
           <meshStandardMaterial color="#b9c0c8" metalness={0.75} roughness={0.3} />
         </mesh>
       ))}
-      <mesh position={[6.9, 3.4, -1.6]} castShadow>
-        <boxGeometry args={[2.2, 6.8, 3.0]} />
+      <mesh position={[0.3, 3.8, BODY_Z0 - BODY_D - 3.4]} castShadow>
+        <boxGeometry args={[6.8, 7.6, 1.8]} />
         {cream}
       </mesh>
-      <group position={[6.9, 3.4, -0.06]}>
-        {[-2.2, -0.6, 1.0, 2.5].map((y, i) => (
-          <Win key={y} x={0} y={y} w={1.0} h={0.7} lit={i % 2 === 0} />
+      <group position={[-3.12, 3.8, BODY_Z0 - BODY_D - 3.4]} rotation={[0, -Math.PI / 2, 0]}>
+        {[-2.6, -1.0, 0.6, 2.2, 3.2].map((y, i) => (
+          <Win key={y} x={0} y={y} w={1.0} h={0.55} lit={i % 2 === 0} />
         ))}
       </group>
     </group>

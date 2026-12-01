@@ -843,7 +843,7 @@ export default function GameApp() {
             title="สลับคุณภาพกราฟิก (เครื่องช้าให้เลือกประหยัด)"
             className="pill self-center bg-white/10"
           >
-            ✨ {{ high: "กราฟิกสูง (เรืองแสง)", mid: "กราฟิกกลาง", low: "กราฟิกประหยัด" }[quality]}
+            ✨ {{ high: "กราฟิกสูง (คมชัด)", mid: "กราฟิกกลาง", low: "กราฟิกประหยัด" }[quality]}
           </button>
         </div>
 

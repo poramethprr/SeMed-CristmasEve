@@ -8,8 +8,6 @@ import { ChristmasTree } from "./Tree";
 import { Falling, Ground, SceneProps } from "./World";
 import { SantaFlight } from "./Characters";
 import { AtmosphereRig, Fireworks, GroundSparkles, Lanterns, type Quality } from "./Effects";
-import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
 import { getGrowth, type EventPhase } from "@/lib/eventTime";
 import type {
   Atmosphere,
@@ -102,18 +100,8 @@ export interface SceneProps {
 // re-apply them (resize the buffer, clear the canvas) on every React update => whole-screen flashes.
 const CAMERA = { position: PRESETS.overview.pos, fov: 50, near: 1, far: 130 };
 const GL = { powerPreference: "high-performance" } as const;
-const DPR_HIGH: [number, number] = [1, 1.5];
-
-/** Memoised on its own: re-building the effect chain on a React re-render blanks/flashes the frame. */
-const Post = memo(function Post({ day }: { day: boolean }) {
-  return (
-    <EffectComposer multisampling={0}>
-      <Bloom intensity={day ? 0.2 : 0.9} luminanceThreshold={day ? 1.05 : 0.9} luminanceSmoothing={0.3} />
-      <Vignette offset={0.28} darkness={0.65} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-    </EffectComposer>
-  );
-});
+const DPR_MID: [number, number] = [1, 1.5];
+const DPR_HIGH: [number, number] = [1, 2];
 
 function Scene(props: SceneProps) {
   const christmas = props.phase === "CHRISTMAS_DAY";
@@ -125,7 +113,7 @@ function Scene(props: SceneProps) {
     <Canvas
       camera={CAMERA}
       shadows={props.quality !== "low" ? "percentage" : false}
-      dpr={props.quality !== "low" ? DPR_HIGH : 1}
+      dpr={props.quality === "high" ? DPR_HIGH : props.quality === "mid" ? DPR_MID : 1}
       gl={GL}
       onPointerMissed={() => props.onSelectDeco(null)}
     >
@@ -155,7 +143,6 @@ function Scene(props: SceneProps) {
       <SantaFlight nonce={props.santaNonce} onClick={props.onSanta} />
       <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} wishes={props.wishes} />
       <CameraRig preset={props.preset} />
-      {props.quality === "high" && <Post day={props.atmosphere === "day"} />}
     </Canvas>
   );
 }

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { Atmosphere } from "@/lib/types";
 import { makeSpriteTexture, softenPoints } from "@/lib/sprites";
 
-/** low: plain; mid: + shadows & sparkles; high: + bloom post-processing */
+/** low: plain; mid: + shadows & sparkles; high: same, rendered at a higher pixel density (sharper) */
 export type Quality = "high" | "mid" | "low";
 
 // ---- Sky dome + wrap-around aurora ------------------------------------

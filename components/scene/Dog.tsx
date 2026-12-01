@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { makeFurTexture } from "@/lib/treeKit";
@@ -9,7 +9,9 @@ const BLACK = "#1c1c21";
 const TAN = "#b8782f";
 
 /** The office dog: a black-and-tan street dog built like a gas cylinder. Faces +x. */
-export function Dog() {
+export function Dog({ speedRef, nipRef }: { speedRef?: MutableRefObject<number>; nipRef?: MutableRefObject<number> }) {
+  const root = useRef<THREE.Group>(null);
+  const legs = useRef<(THREE.Group | null)[]>([]);
   const tail = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
@@ -21,17 +23,33 @@ export function Dog() {
     return t;
   }, []);
 
+  const LEG_X = [0.38, 0.38, -0.38, -0.38];
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
+    const sp = Math.min(1.4, speedRef?.current ?? 0);
+    const ph = t * (7 + sp * 4);
+    // waddle: stubby legs shuffle, the barrel rolls side to side and bobs
+    legs.current.forEach((l, i) => {
+      if (!l) return;
+      const o = ph + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0);
+      l.position.x = LEG_X[i] + Math.sin(o) * 0.13 * sp;
+      l.position.y = Math.max(0, Math.cos(o)) * 0.07 * sp;
+    });
+    if (root.current) {
+      root.current.rotation.x = Math.sin(ph) * 0.07 * sp;
+      root.current.position.y = Math.abs(Math.sin(ph)) * 0.05 * sp;
+    }
     if (tail.current) {
-      tail.current.rotation.y = Math.sin(t * 9) * 0.55;
+      tail.current.rotation.y = Math.sin(t * (9 + sp * 6)) * 0.55;
       tail.current.rotation.z = 0.9 + Math.sin(t * 2.1) * 0.1;
     }
     // heavy breathing: the big belly heaves
     if (body.current) body.current.scale.set(1, 1 + Math.sin(t * 2.4) * 0.025, 1 + Math.sin(t * 2.4) * 0.03);
     if (head.current) {
-      head.current.rotation.z = Math.sin(t * 0.8) * 0.06;
-      head.current.rotation.y = Math.sin(t * 0.5) * 0.25;
+      const nip = nipRef?.current ?? 0;
+      head.current.rotation.z = Math.sin(t * 0.8) * 0.06 - nip * 0.5;
+      head.current.rotation.y = Math.sin(t * 0.5) * 0.25 * (1 - sp * 0.7);
+      head.current.position.x = 0.86 + nip * 0.22;
     }
     if (earR.current) earR.current.rotation.x = -0.9 + Math.sin(t * 1.3) * 0.05;
   });
@@ -39,7 +57,7 @@ export function Dog() {
   const black = <meshStandardMaterial color={BLACK} map={fur} roughness={0.85} />;
   const tan = <meshStandardMaterial color={TAN} map={fur} roughness={0.9} />;
   return (
-    <group>
+    <group ref={root}>
       {/* the barrel: a fat horizontal capsule — gas-tank shaped */}
       <group ref={body} position={[0, 0.62, 0]}>
         <mesh rotation={[0, 0, Math.PI / 2]} scale={[1, 1, 1.02]} castShadow>
@@ -68,7 +86,13 @@ export function Dog() {
 
       {/* short stubby legs: black fur above, tan below, pale paws */}
       {[[0.38, 0.3], [0.38, -0.3], [-0.38, 0.3], [-0.38, -0.3]].map(([x, z], i) => (
-        <group key={i} position={[x, 0, z]}>
+        <group
+          key={i}
+          position={[x, 0, z]}
+          ref={(el) => {
+            legs.current[i] = el;
+          }}
+        >
           <mesh position={[0, 0.22, 0]} castShadow>
             <cylinderGeometry args={[0.11, 0.09, 0.3, 14]} />
             {black}

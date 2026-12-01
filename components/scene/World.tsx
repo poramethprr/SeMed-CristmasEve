@@ -7,9 +7,8 @@ import { makeFlameTexture, makeSpriteTexture, softenPoints } from "@/lib/sprites
 import { Glitter } from "./Glitter";
 import { makeBarkTexture, makeRockGeometry, makeKnitTexture, makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
-import { DROP_SLOTS, Elf, Reindeer, drops } from "./Characters";
+import { DROP_SLOTS, Elf, Reindeer, RoamingDog, drops } from "./Characters";
 import { Building } from "./Building";
-import { Dog } from "./Dog";
 import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
 import { PROP_MESSAGES } from "@/lib/items";
 
@@ -557,7 +556,7 @@ export function SceneProps({
       </Interactive>
 
       {/* the company building, set back behind the village */}
-      <group position={[0.5, 0, -17]} rotation={[0, 0.3, 0]} scale={1.2}>
+      <group position={[0.5, 0, -14.5]} rotation={[0, 0.3, 0]} scale={1.2}>
         <Building onActivate={() => onMessage("🏢 อาคาร SEMed — ศูนย์วิจัยทางการแพทย์อาชีวเวชศาสตร์ไทย สุขสันต์วันคริสต์มาสจากทุกคนที่นี่!")} />
       </group>
 
@@ -579,11 +578,7 @@ export function SceneProps({
         </group>
       </Interactive>
       {/* the office dog — "the gas-cylinder dog" */}
-      <Interactive position={[7.6, 0, 0.8]} sparkle="#ffd166" onActivate={() => onMessage(pick(DOG_LINES))}>
-        <group rotation={[0, -2.6, 0]} scale={1.15}>
-          <Dog />
-        </group>
-      </Interactive>
+      <RoamingDog onActivate={() => onMessage(pick(DOG_LINES))} />
       <CandyCanes />
       <StringLights />
       <MiniTrees />
