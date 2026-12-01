@@ -384,7 +384,10 @@ export function WishesWall({
         delete row.photo;
         setWishes((w) => {
           const i = w.findIndex((x) => x.id === row.id);
-          if (i < 0) return [row, ...w];
+          if (i < 0) {
+            setBounce({ id: row.id, n: Date.now() }); // a new stocking drops onto the line
+            return [row, ...w];
+          }
           const c = w.slice();
           c[i] = row;
           return c;

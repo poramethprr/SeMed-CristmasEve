@@ -148,6 +148,15 @@ begin
   return t;
 end $$;
 
+-- shake counter (shown on the presentation screen)
+alter table public.trees add column if not exists shake_count int not null default 0;
+
+create or replace function public.shake_tree(p_tree_id uuid) returns int
+language sql security definer set search_path = public as $$
+  update public.trees set shake_count = shake_count + 1
+  where id = p_tree_id returning shake_count;
+$$;
+
 create or replace function public.cheer_decoration(p_id uuid) returns int
 language sql security definer set search_path = public as $$
   update public.decorations set cheers_count = cheers_count + 1
@@ -174,6 +183,7 @@ end $$;
 
 grant execute on function
   public.care_for_tree(uuid, uuid, text, boolean),
+  public.shake_tree(uuid),
   public.cheer_decoration(uuid),
   public.cheer_wish(uuid),
   public.ensure_personal_tree(uuid)

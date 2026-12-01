@@ -25,7 +25,7 @@ const PRESETS: Record<CameraPresetName, { pos: [number, number, number]; look: [
   overview: { pos: [0, 4.4, 15], look: [0, 1.0, 0] },
   reset: { pos: [0, 4.4, 15], look: [0, 1.0, 0] },
   tree: { pos: [0, 3.6, 6], look: [0, 3, 0] },
-  wishes: { pos: [-6.5, 2.4, 8.5], look: [-6.5, 1.5, 2.5] },
+  wishes: { pos: [-7, 2.6, 9], look: [-7, 1.5, 2.5] },
 };
 
 function CameraRig({ preset }: { preset: { name: CameraPresetName; nonce: number } }) {
@@ -93,6 +93,7 @@ export interface SceneProps {
   onDragMove: (id: string, p: [number, number, number]) => void;
   onPropMessage: (m: string) => void;
   onOpenWishes: () => void;
+  wishes: { id: string; color: string }[];
 }
 
 export default function Scene(props: SceneProps) {
@@ -132,7 +133,7 @@ export default function Scene(props: SceneProps) {
         onDragMove={props.onDragMove}
       />
       <SantaFlight nonce={props.santaNonce} onClick={props.onSanta} />
-      <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} />
+      <SceneProps onMessage={props.onPropMessage} onOpenWishes={props.onOpenWishes} wishes={props.wishes} />
       <CameraRig preset={props.preset} />
       {props.quality === "high" && (
         <EffectComposer multisampling={4}>

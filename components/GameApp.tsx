@@ -16,6 +16,7 @@ import {
 import Scene from "./scene/Scene";
 import type { Quality } from "./scene/Effects";
 import DevPanel from "./DevPanel";
+import { Presentation } from "./Presentation";
 import { CountdownBadge, Gallery, NameModal, Toasts, WishesWall } from "./Panels";
 import { useUserSession } from "@/hooks/useUserSession";
 import {
@@ -24,6 +25,7 @@ import {
   usePersonalTreeId,
   useTreeData,
   useUsers,
+  useWishStockings,
 } from "@/hooks/useData";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -98,6 +100,7 @@ export default function GameApp() {
   const [phase, refreshPhase] = usePhase();
   const users = useUsers();
   const { cheered, addCheered } = useCheered();
+  const mantelWishes = useWishStockings(8);
 
   const [tab, setTab] = useState<Tab>("community");
   const [viewing, setViewing] = useState<string | null>(null);
@@ -119,6 +122,7 @@ export default function GameApp() {
   const [santaNonce, setSantaNonce] = useState(0);
   const [dockOpen, setDockOpen] = useState(false);
   const [dockHidden, setDockHidden] = useState(false);
+  const [presenting, setPresenting] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [fx, setFx] = useState<Fx>({ kind: "water", nonce: 0 });
   const [toolType, setToolType] = useState<ItemType | null>(null);
@@ -383,6 +387,21 @@ export default function GameApp() {
     confetti({ particleCount: 25, spread: 50, origin: { y: 0.6 }, scalar: 0.8, shapes: ["circle"], colors: ["#ff5d8f", "#ff9ebb"] });
   }
 
+  function shakeTree() {
+    setShakeNonce((n) => n + 1);
+    const sb = getSupabase();
+    if (!sb || !tree || tree.type !== "community") return;
+    setTree({ ...tree, shake_count: (tree.shake_count ?? 0) + 1 });
+    void sb.rpc("shake_tree", { p_tree_id: tree.id }); // counts for the presentation screen
+  }
+
+  function startPresenting() {
+    goTab("community");
+    setViewing(null);
+    setMoreOpen(false);
+    setPresenting(true);
+  }
+
   function goTab(t: Tab) {
     setTab(t);
     setSelectedId(null);
@@ -442,8 +461,11 @@ export default function GameApp() {
         }}
         onPropMessage={push}
         onOpenWishes={() => goTab("wishes")}
+        wishes={mantelWishes}
       />
 
+      {!presenting && (
+        <>
       {/* ---- top bar ---- */}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:gap-3 sm:p-4">
         <div className="flex items-center justify-between gap-2">
@@ -456,6 +478,10 @@ export default function GameApp() {
               </div>
             </div>
           </div>
+          <div className="pointer-events-auto flex items-center gap-1.5">
+          <button onClick={startPresenting} className="glass pill !py-1.5" title="โหมดนำเสนอบนจอใหญ่">
+            📺 <span className="hidden sm:inline">นำเสนอ</span>
+          </button>
           <button
             onClick={() => setNameOpen(true)}
             className="glass pill pointer-events-auto shrink-0 !py-1.5 !pl-1.5 !pr-2 sm:!pr-4"
@@ -465,6 +491,7 @@ export default function GameApp() {
             <span className="hidden max-w-40 truncate sm:inline">{displayName ?? "ตั้งชื่อ"}</span>
             <Pencil size={14} className="opacity-70" />
           </button>
+          </div>
         </div>
 
         <nav className="glass pointer-events-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none]">
@@ -481,6 +508,7 @@ export default function GameApp() {
             <>
               <span className="glass chip">💧 <b className="tabular-nums">{tree.water_count}</b></span>
               <span className="glass chip">🌱 <b className="tabular-nums">{tree.fertilizer_count}</b></span>
+              <span className="glass chip">🌊 <b className="tabular-nums">{tree.shake_count ?? 0}</b></span>
             </>
           )}
           {tree?.type === "personal" && (
@@ -676,7 +704,7 @@ export default function GameApp() {
               </button>
             </>
           )}
-          <button onClick={() => setShakeNonce((n) => n + 1)} className="btn btn-shake">
+          <button onClick={shakeTree} className="btn btn-shake">
             <Waves size={18} /> เขย่า
           </button>
           <button onClick={() => setSantaNonce((n) => n + 1)} className="btn btn-santa">
@@ -765,8 +793,12 @@ export default function GameApp() {
         )}
       </footer>
 
+        </>
+      )}
+
       <Toasts items={toasts} />
-      <DevPanel onTimeChange={refreshPhase} />
+      {!presenting && <DevPanel onTimeChange={refreshPhase} />}
+      {presenting && <Presentation communityId={communityId} users={users} onClose={() => setPresenting(false)} />}
 
       <NameModal
         key={nameOpen ? "edit" : needsName ? "first" : "closed"}

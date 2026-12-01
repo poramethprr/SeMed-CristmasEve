@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { makeSpriteTexture } from "@/lib/sprites";
-import { makeStockingShape } from "@/lib/treeKit";
+import { Sparkles } from "@react-three/drei";
+import { makeBoughGeometry, makeNeedleTexture, makeSnowTexture, makeStockingShape, makeTerrainGeometry } from "@/lib/treeKit";
 import { GiftBox, Interactive } from "./Interactive";
 import { Elf, Reindeer } from "./Characters";
 import { Cabin, CandyCanes, MiniTrees, Pond, StringLights } from "./Scenery";
@@ -19,35 +20,59 @@ const PINES: [number, number, number][] = [
 ];
 
 export function Ground() {
+  const terrain = useMemo(() => makeTerrainGeometry(), []);
+  const snow = useMemo(() => {
+    const t = makeSnowTexture();
+    t.repeat.set(9, 9);
+    return t;
+  }, []);
+  const needle = useMemo(() => {
+    const t = makeNeedleTexture();
+    t.repeat.set(4, 2);
+    return t;
+  }, []);
+  const boughs = useMemo(
+    () => [makeBoughGeometry(1.15, 1.3, 2.3, 9), makeBoughGeometry(0.88, 1.15, 4.1, 10), makeBoughGeometry(0.6, 1.0, 6.7, 8)],
+    [],
+  );
   return (
     <group>
-      <mesh position={[0, -0.2, 0]} receiveShadow>
-        <cylinderGeometry args={[16, 16, 0.4, 28]} />
-        <meshStandardMaterial color="#dbe6f5" flatShading roughness={1} />
+      <mesh geometry={terrain} receiveShadow>
+        <meshStandardMaterial map={snow} vertexColors roughness={0.9} metalness={0.02} />
       </mesh>
-      {[[2.5, 0.0, -2, 1.4], [-3, 0, -3, 1.8], [5, 0, 3, 1.1], [-5, 0, 4, 1.3]].map(
-        ([x, , z, s], i) => (
-          <mesh key={i} position={[x, 0, z]} scale={[s, 0.35, s]}>
-            <sphereGeometry args={[1, 8, 6]} />
-            <meshStandardMaterial color="#ffffff" flatShading />
+      <mesh position={[0, -0.62, 0]}>
+        <cylinderGeometry args={[16.5, 16.5, 1.2, 48]} />
+        <meshStandardMaterial color="#c9d6ec" roughness={1} />
+      </mesh>
+      {[[2.5, -2, 1.4], [-3, -3, 1.8], [5, 3, 1.1], [-5, 4, 1.3], [8, 4, 1.5]].map(([x, z, k], i) => (
+        <mesh key={i} position={[x, 0, z]} scale={[k, 0.3, k]} receiveShadow>
+          <sphereGeometry args={[1, 24, 14]} />
+          <meshStandardMaterial map={snow} color="#ffffff" roughness={0.9} />
+        </mesh>
+      ))}
+      {PINES.map(([x, z, k], i) => (
+        <group key={i} position={[x, 0, z]} scale={k} rotation={[0, i * 1.3, 0]}>
+          <mesh position={[0, 0.45, 0]} castShadow>
+            <cylinderGeometry args={[0.14, 0.22, 0.9, 10]} />
+            <meshStandardMaterial color="#4b2f19" roughness={1} />
           </mesh>
-        ),
-      )}
-      {PINES.map(([x, z, s], i) => (
-        <group key={i} position={[x, 0, z]} scale={s}>
-          <mesh position={[0, 0.4, 0]}>
-            <cylinderGeometry args={[0.15, 0.2, 0.8, 6]} />
-            <meshStandardMaterial color="#5a3a1e" flatShading />
-          </mesh>
-          {[0, 1, 2].map((k) => (
-            <mesh key={k} position={[0, 1.1 + k * 0.7, 0]}>
-              <coneGeometry args={[1.1 - k * 0.3, 1.2, 7]} />
-              <meshStandardMaterial color="#1b5e3b" flatShading />
+          {[0.55, 1.35, 2.05].map((y, j) => (
+            <mesh key={j} geometry={boughs[j]} position={[0, y + 0.65, 0]} castShadow receiveShadow>
+              <meshStandardMaterial map={needle} vertexColors roughness={0.9} />
             </mesh>
           ))}
-          <mesh position={[0, 2.2, 0]}>
-            <coneGeometry args={[0.45, 0.4, 7]} />
-            <meshStandardMaterial color="#ffffff" flatShading />
+        </group>
+      ))}
+      {/* snowy rocks */}
+      {[[-4.5, 7, 0.55], [6.5, 6.5, 0.45], [-9, 1, 0.7], [11, -3, 0.6]].map(([x, z, k], i) => (
+        <group key={i} position={[x, 0, z]} scale={k}>
+          <mesh position={[0, 0.25, 0]} castShadow>
+            <dodecahedronGeometry args={[0.6, 1]} />
+            <meshStandardMaterial color="#7d8696" roughness={1} />
+          </mesh>
+          <mesh position={[0, 0.5, 0]} scale={[1, 0.45, 1]}>
+            <sphereGeometry args={[0.55, 20, 12]} />
+            <meshStandardMaterial color="#f6f9ff" roughness={0.9} />
           </mesh>
         </group>
       ))}
@@ -132,41 +157,86 @@ export function Falling({
 
 // ---- Interactive props -------------------------------------------------
 function Snowman() {
+  const snow = <meshStandardMaterial color="#f7faff" roughness={0.85} />;
+  const coal = <meshStandardMaterial color="#15151a" roughness={0.5} />;
+  const wood = <meshStandardMaterial color="#4a2f18" roughness={1} />;
   return (
     <group>
-      <mesh position={[0, 0.5, 0]}>
-        <sphereGeometry args={[0.55, 12, 10]} />
-        <meshStandardMaterial color="#ffffff" flatShading />
+      <mesh position={[0, 0.5, 0]} castShadow>
+        <sphereGeometry args={[0.55, 32, 24]} />
+        {snow}
       </mesh>
-      <mesh position={[0, 1.25, 0]}>
-        <sphereGeometry args={[0.4, 12, 10]} />
-        <meshStandardMaterial color="#ffffff" flatShading />
+      <mesh position={[0, 1.25, 0]} castShadow>
+        <sphereGeometry args={[0.4, 32, 24]} />
+        {snow}
       </mesh>
-      <mesh position={[0, 1.8, 0]}>
-        <sphereGeometry args={[0.28, 12, 10]} />
-        <meshStandardMaterial color="#ffffff" flatShading />
+      <mesh position={[0, 1.8, 0]} castShadow>
+        <sphereGeometry args={[0.28, 32, 24]} />
+        {snow}
       </mesh>
-      <mesh position={[0, 1.8, 0.27]} rotation={[Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.05, 0.3, 6]} />
-        <meshStandardMaterial color="#ff8c1a" />
+      {/* carrot nose */}
+      <mesh position={[0, 1.78, 0.36]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.05, 0.3, 14]} />
+        <meshStandardMaterial color="#ff8c1a" roughness={0.6} />
       </mesh>
       {[-0.1, 0.1].map((x) => (
-        <mesh key={x} position={[x, 1.88, 0.24]}>
-          <sphereGeometry args={[0.03, 6, 6]} />
-          <meshStandardMaterial color="#111" />
+        <mesh key={x} position={[x, 1.88, 0.25]}>
+          <sphereGeometry args={[0.032, 10, 8]} />
+          {coal}
         </mesh>
       ))}
-      <mesh position={[0, 2.05, 0]}>
-        <cylinderGeometry args={[0.2, 0.22, 0.28, 10]} />
-        <meshStandardMaterial color="#222" />
+      {/* smile */}
+      {[-0.12, -0.06, 0, 0.06, 0.12].map((x, i) => (
+        <mesh key={x} position={[x, 1.7 + (i === 0 || i === 4 ? 0.03 : i === 2 ? -0.005 : 0.01), 0.27]}>
+          <sphereGeometry args={[0.017, 8, 6]} />
+          {coal}
+        </mesh>
+      ))}
+      {/* buttons */}
+      {[0.95, 1.18, 1.4].map((y, i) => (
+        <mesh key={y} position={[0, y, 0.52 - i * 0.1]}>
+          <sphereGeometry args={[0.04, 10, 8]} />
+          {coal}
+        </mesh>
+      ))}
+      {/* stick arms */}
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * 0.36, 1.2, 0]} rotation={[0, 0, -s * 1.0]}>
+          <mesh position={[0, 0.3, 0]}>
+            <cylinderGeometry args={[0.018, 0.028, 0.7, 6]} />
+            {wood}
+          </mesh>
+          <mesh position={[0.07, 0.5, 0]} rotation={[0, 0, -0.7]}>
+            <cylinderGeometry args={[0.01, 0.018, 0.22, 5]} />
+            {wood}
+          </mesh>
+        </group>
+      ))}
+      {/* top hat */}
+      <mesh position={[0, 2.04, 0]} castShadow>
+        <cylinderGeometry args={[0.19, 0.21, 0.3, 24]} />
+        <meshStandardMaterial color="#1c1c22" roughness={0.45} />
       </mesh>
       <mesh position={[0, 1.93, 0]}>
-        <cylinderGeometry args={[0.34, 0.34, 0.04, 10]} />
-        <meshStandardMaterial color="#222" />
+        <cylinderGeometry args={[0.36, 0.36, 0.035, 28]} />
+        <meshStandardMaterial color="#1c1c22" roughness={0.45} />
       </mesh>
-      <mesh position={[0, 1.55, 0]}>
-        <torusGeometry args={[0.3, 0.06, 6, 14]} />
-        <meshStandardMaterial color="#d62828" />
+      <mesh position={[0, 1.98, 0]}>
+        <cylinderGeometry args={[0.215, 0.215, 0.07, 24]} />
+        <meshStandardMaterial color="#c1121f" roughness={0.6} />
+      </mesh>
+      {/* knitted scarf with a tail */}
+      <mesh position={[0, 1.52, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.31, 0.075, 12, 28]} />
+        <meshStandardMaterial color="#d62828" roughness={0.95} />
+      </mesh>
+      <mesh position={[0.2, 1.3, 0.28]} rotation={[0.2, 0, 0.1]}>
+        <boxGeometry args={[0.13, 0.42, 0.04]} />
+        <meshStandardMaterial color="#d62828" roughness={0.95} />
+      </mesh>
+      <mesh position={[0.2, 1.17, 0.3]} rotation={[0.2, 0, 0.1]}>
+        <boxGeometry args={[0.13, 0.04, 0.045]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.95} />
       </mesh>
     </group>
   );
@@ -181,22 +251,40 @@ function Campfire() {
       if (!m) return;
       const s = 0.85 + Math.sin(t * 9 + i * 2) * 0.2;
       m.scale.set(s, 0.9 + Math.sin(t * 7 + i) * 0.3, s);
+      m.rotation.y = t * (1.5 + i * 0.3);
     });
-    if (light.current) light.current.intensity = 9 + Math.sin(t * 11) * 2;
+    if (light.current) light.current.intensity = 9 + Math.sin(t * 11) * 2 + Math.sin(t * 23);
   });
   return (
     <group>
-      {[0, 1, 2, 3].map((i) => (
+      {Array.from({ length: 9 }, (_, i) => (
         <mesh
           key={i}
-          position={[Math.cos(i * 1.57) * 0.28, 0.1, Math.sin(i * 1.57) * 0.28]}
-          rotation={[Math.PI / 2, 0, i * 1.57]}
+          position={[Math.cos((i / 9) * Math.PI * 2) * 0.62, 0.1, Math.sin((i / 9) * Math.PI * 2) * 0.62]}
+          rotation={[i, i * 2, 0]}
+          scale={[1, 0.75, 1]}
+          castShadow
         >
-          <cylinderGeometry args={[0.07, 0.07, 0.6, 6]} />
-          <meshStandardMaterial color="#5a3a1e" flatShading />
+          <dodecahedronGeometry args={[0.14 + (i % 3) * 0.02, 1]} />
+          <meshStandardMaterial color={i % 2 ? "#747b88" : "#5e6572"} roughness={1} />
         </mesh>
       ))}
-      {[["#ff7a00", 0.22, 0.6], ["#ffc300", 0.15, 0.45]].map(([c, r, h], i) => (
+      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.55, 24]} />
+        <meshStandardMaterial color="#1a1412" roughness={1} />
+      </mesh>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 1.26) * 0.24, 0.13, Math.sin(i * 1.26) * 0.24]}
+          rotation={[Math.PI / 2 - 0.25, 0, i * 1.26 + 1.57]}
+          castShadow
+        >
+          <cylinderGeometry args={[0.065, 0.07, 0.66, 12]} />
+          <meshStandardMaterial color="#5a3a1e" roughness={1} />
+        </mesh>
+      ))}
+      {[["#ff5a00", 0.26, 0.68], ["#ff9d00", 0.19, 0.55], ["#ffd23f", 0.11, 0.4]].map(([c, r, h], i) => (
         <mesh
           key={i}
           ref={(el) => {
@@ -204,16 +292,17 @@ function Campfire() {
           }}
           position={[0, Number(h) / 2 + 0.1, 0]}
         >
-          <coneGeometry args={[Number(r), Number(h), 7]} />
-          <meshBasicMaterial color={new THREE.Color(String(c)).multiplyScalar(3)} toneMapped={false} />
+          <coneGeometry args={[Number(r), Number(h), 12, 1, true]} />
+          <meshBasicMaterial color={new THREE.Color(String(c)).multiplyScalar(3)} toneMapped={false} side={THREE.DoubleSide} transparent opacity={0.92} />
         </mesh>
       ))}
+      <Sparkles count={14} scale={[0.6, 1.4, 0.6]} position={[0, 0.9, 0]} size={3} speed={0.9} color="#ffb14a" />
       <pointLight ref={light} position={[0, 0.7, 0]} color="#ff9a3c" intensity={9} distance={7} />
     </group>
   );
 }
 
-function BootStocking({ x, color, patch }: { x: number; color: string; patch: string }) {
+function BootStocking({ x, color, patch, delay = 0 }: { x: number; color: string; patch: string; delay?: number }) {
   const geo = useMemo(
     () =>
       new THREE.ExtrudeGeometry(makeStockingShape(), {
@@ -227,12 +316,24 @@ function BootStocking({ x, color, patch }: { x: number; color: string; patch: st
     [],
   );
   const sway = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  const pop = useRef<THREE.Group>(null);
+  const age = useRef(0);
+  useFrame(({ clock }, dt) => {
     if (sway.current) sway.current.rotation.z = Math.sin(clock.elapsedTime * 1.3 + x * 3) * 0.045;
+    // new wishes pop onto the mantel with a little bounce
+    age.current += dt;
+    const k = Math.min(1, Math.max(0, (age.current - delay) / 0.8));
+    const c1 = 1.70158;
+    const e = k >= 1 ? 1 : 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+    if (pop.current) {
+      pop.current.scale.setScalar(Math.max(0.001, e));
+      pop.current.position.y = (1 - k) * 0.6;
+    }
   });
   const fur = "#fbfbf6";
   return (
     <group ref={sway} position={[x, 2.12, 0.18]}>
+      <group ref={pop}>
       <group scale={0.62}>
         {/* hook */}
         <mesh position={[-0.1, 0.1, 0.08]} rotation={[0, 0, 0]}>
@@ -271,37 +372,56 @@ function BootStocking({ x, color, patch }: { x: number; color: string; patch: st
           </mesh>
         ))}
       </group>
+      </group>
     </group>
   );
 }
 
-function Mantel() {
+const PATCHES = ["#f5f5f4", "#fde047", "#ffffff", "#fcd34d"];
+
+function Mantel({ wishes }: { wishes: { id: string; color: string }[] }) {
+  const boots = wishes.slice(-8);
+  const W = 2.7;
   return (
     <group>
-      {[-1.2, 1.2].map((x) => (
+      {[-W, W].map((x) => (
         <mesh key={x} position={[x, 1.1, 0]} castShadow>
           <boxGeometry args={[0.16, 2.2, 0.16]} />
           <meshStandardMaterial color="#7a4b25" flatShading />
         </mesh>
       ))}
       <mesh position={[0, 2.2, 0]} castShadow>
-        <boxGeometry args={[2.8, 0.16, 0.24]} />
+        <boxGeometry args={[W * 2 + 0.3, 0.16, 0.24]} />
         <meshStandardMaterial color="#8a5630" flatShading />
       </mesh>
       {/* evergreen garland along the beam */}
       <mesh position={[0, 2.31, 0.02]} rotation={[0, 0, Math.PI / 2]}>
-        <capsuleGeometry args={[0.07, 2.5, 4, 10]} />
+        <capsuleGeometry args={[0.07, W * 2, 4, 10]} />
         <meshStandardMaterial color="#1f7a4d" roughness={1} />
       </mesh>
-      {[-1, -0.5, 0, 0.5, 1].map((x, i) => (
+      {[-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4].map((x, i) => (
         <mesh key={x} position={[x, 2.36, 0.08]}>
           <sphereGeometry args={[0.04, 8, 6]} />
-          <meshBasicMaterial color={new THREE.Color(["#ff4d4d", "#ffd84d", "#4dd2ff", "#7dff6b", "#ff7ee0"][i]).multiplyScalar(3)} toneMapped={false} />
+          <meshBasicMaterial color={new THREE.Color(["#ff4d4d", "#ffd84d", "#4dd2ff", "#7dff6b", "#ff7ee0"][i % 5]).multiplyScalar(3)} toneMapped={false} />
         </mesh>
       ))}
-      <BootStocking x={-0.8} color="#c1121f" patch="#f5f5f4" />
-      <BootStocking x={0} color="#15803d" patch="#fde047" />
-      <BootStocking x={0.8} color="#1d4ed8" patch="#f5f5f4" />
+      {boots.length === 0 ? (
+        <>
+          <BootStocking x={-0.8} color="#c1121f" patch="#f5f5f4" />
+          <BootStocking x={0} color="#15803d" patch="#fde047" />
+          <BootStocking x={0.8} color="#1d4ed8" patch="#f5f5f4" />
+        </>
+      ) : (
+        boots.map((w, i) => (
+          <BootStocking
+            key={w.id}
+            x={(i - (boots.length - 1) / 2) * 0.64}
+            color={w.color}
+            patch={PATCHES[w.id.charCodeAt(0) % PATCHES.length]}
+            delay={i * 0.12}
+          />
+        ))
+      )}
     </group>
   );
 }
@@ -309,9 +429,11 @@ function Mantel() {
 export function SceneProps({
   onMessage,
   onOpenWishes,
+  wishes,
 }: {
   onMessage: (m: string) => void;
   onOpenWishes: () => void;
+  wishes: { id: string; color: string }[];
 }) {
   const say = (k: keyof typeof PROP_MESSAGES) => () => onMessage(pick(PROP_MESSAGES[k]));
   return (
@@ -343,12 +465,12 @@ export function SceneProps({
         </group>
       </Interactive>
 
-      <Interactive position={[-3.6, 0, 2.6]} sparkle="#ff9a3c" onActivate={say("fire")}>
+      <Interactive position={[-3, 0, 3.4]} sparkle="#ff9a3c" onActivate={say("fire")}>
         <Campfire />
       </Interactive>
-      <group position={[-6.5, 0, 2.5]}>
+      <group position={[-7, 0, 2.5]}>
         <Interactive position={[0, 0, 0]} sparkle="#ffffff" onActivate={onOpenWishes}>
-          <Mantel />
+          <Mantel wishes={wishes} />
         </Interactive>
       </group>
       <Interactive position={[-5.2, 0, 3.8]} sparkle="#ff7eb6" onActivate={say("gift")}>
@@ -382,8 +504,8 @@ export function SceneProps({
       {/* elves */}
       <Elf mode="walk" suit="#1f9d55" hat="#d62828" center={[0, 0, -0.5]} radius={3.4} speed={0.38} onTalk={say("elf")} />
       <Elf mode="walk" gift suit="#d62828" hat="#1f9d55" center={[5, 0, 3]} radius={1.6} speed={-0.5} phase={0.4} onTalk={say("elf")} />
-      <Elf mode="wave" suit="#2563eb" hat="#fde047" center={[-5.2, 0, 4.2]} onTalk={say("elf")} />
-      <Elf mode="dance" suit="#c026d3" hat="#22c55e" center={[-2.4, 0, 3.6]} phase={0.7} onTalk={say("elf")} />
+      <Elf mode="wave" suit="#2563eb" hat="#fde047" center={[-4.4, 0, 5.2]} onTalk={say("elf")} />
+      <Elf mode="dance" suit="#c026d3" hat="#22c55e" center={[-2.6, 0, 5.4]} phase={0.7} onTalk={say("elf")} />
     </>
   );
 }

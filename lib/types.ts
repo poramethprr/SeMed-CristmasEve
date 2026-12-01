@@ -19,6 +19,7 @@ export interface DbTree {
   water_count: number;
   fertilizer_count: number;
   votes_count: number;
+  shake_count?: number;
 }
 
 export interface DbDeco {

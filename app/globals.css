@@ -464,3 +464,6 @@ canvas {
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
   transform: rotate(-2.5deg);
 }
+
+@keyframes pbar { from { width: 0 } to { width: 100% } }
+.pbar { animation-name: pbar; animation-timing-function: linear; animation-fill-mode: forwards; }

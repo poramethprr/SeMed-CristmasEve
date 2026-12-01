@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Sparkles } from "@react-three/drei";
+import { RoundedBox, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
 
 export function Interactive({
@@ -51,25 +51,41 @@ export function Interactive({
 }
 
 export function GiftBox({ color, ribbon, s = 1 }: { color: string; ribbon: string; s?: number }) {
+  const rib = <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.35} />;
   return (
     <group scale={s}>
-      <mesh position={[0, 0.3, 0]}>
-        <boxGeometry args={[0.6, 0.6, 0.6]} />
-        <meshStandardMaterial color={color} flatShading />
+      <RoundedBox args={[0.6, 0.56, 0.6]} radius={0.035} smoothness={4} position={[0, 0.28, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color={color} roughness={0.42} metalness={0.08} />
+      </RoundedBox>
+      <RoundedBox args={[0.65, 0.12, 0.65]} radius={0.03} smoothness={4} position={[0, 0.58, 0]} castShadow>
+        <meshStandardMaterial color={color} roughness={0.4} metalness={0.08} />
+      </RoundedBox>
+      <mesh position={[0, 0.28, 0]}>
+        <boxGeometry args={[0.1, 0.57, 0.62]} />
+        {rib}
       </mesh>
-      <mesh position={[0, 0.3, 0]}>
-        <boxGeometry args={[0.64, 0.1, 0.64]} />
-        <meshStandardMaterial color={ribbon} />
+      <mesh position={[0, 0.28, 0]}>
+        <boxGeometry args={[0.62, 0.57, 0.1]} />
+        {rib}
       </mesh>
-      <mesh position={[0, 0.3, 0]}>
-        <boxGeometry args={[0.1, 0.64, 0.64]} />
-        <meshStandardMaterial color={ribbon} />
+      <mesh position={[0, 0.58, 0]}>
+        <boxGeometry args={[0.1, 0.13, 0.66]} />
+        {rib}
       </mesh>
+      <mesh position={[0, 0.58, 0]}>
+        <boxGeometry args={[0.66, 0.13, 0.1]} />
+        {rib}
+      </mesh>
+      {[-1, 1].map((d) => (
+        <mesh key={d} position={[d * 0.1, 0.72, 0]} rotation={[0, 0, d * 0.5]} castShadow>
+          <torusGeometry args={[0.1, 0.028, 10, 22]} />
+          {rib}
+        </mesh>
+      ))}
       <mesh position={[0, 0.68, 0]}>
-        <octahedronGeometry args={[0.12]} />
-        <meshStandardMaterial color={ribbon} />
+        <sphereGeometry args={[0.05, 14, 10]} />
+        {rib}
       </mesh>
     </group>
   );
 }
-

@@ -42,18 +42,18 @@ export function Cabin({ onActivate }: { onActivate: () => void }) {
       {/* walls + log lines */}
       <mesh position={[0, 1, 0]} castShadow receiveShadow>
         <boxGeometry args={[3.2, 2, 2.6]} />
-        <meshStandardMaterial color="#8b5e3c" flatShading />
+        <meshStandardMaterial color="#8b5e3c" />
       </mesh>
       {[0.35, 0.75, 1.15, 1.55, 1.9].map((y) => (
         <mesh key={y} position={[0, y, 0]}>
           <boxGeometry args={[3.26, 0.07, 2.66]} />
-          <meshStandardMaterial color="#6b4423" flatShading />
+          <meshStandardMaterial color="#6b4423" />
         </mesh>
       ))}
       {/* gable ends */}
       {[1.6, -1.6].map((x) => (
         <mesh key={x} geometry={gable} position={[x, 2, 0]} rotation={[0, x > 0 ? Math.PI / 2 : -Math.PI / 2, 0]} scale={[0.96, 1, 1]}>
-          <meshStandardMaterial color="#7a5232" side={THREE.DoubleSide} flatShading />
+          <meshStandardMaterial color="#7a5232" side={THREE.DoubleSide} />
         </mesh>
       ))}
       {/* snowy roof */}
@@ -61,22 +61,22 @@ export function Cabin({ onActivate }: { onActivate: () => void }) {
         <group key={s}>
           <mesh position={[0, 2.62, s * 0.78]} rotation={[s * 0.62, 0, 0]} castShadow>
             <boxGeometry args={[3.9, 0.16, 1.95]} />
-            <meshStandardMaterial color="#6e2b2b" flatShading />
+            <meshStandardMaterial color="#6e2b2b" />
           </mesh>
           <mesh position={[0, 2.74, s * 0.78]} rotation={[s * 0.62, 0, 0]}>
             <boxGeometry args={[3.95, 0.16, 1.97]} />
-            <meshStandardMaterial color="#f4f9ff" flatShading roughness={1} />
+            <meshStandardMaterial color="#f4f9ff" roughness={1} />
           </mesh>
         </group>
       ))}
       {/* chimney */}
       <mesh position={[-0.9, 3.1, -0.4]} castShadow>
         <boxGeometry args={[0.5, 1.4, 0.5]} />
-        <meshStandardMaterial color="#7d7f86" flatShading />
+        <meshStandardMaterial color="#7d7f86" />
       </mesh>
       <mesh position={[-0.9, 3.85, -0.4]}>
         <boxGeometry args={[0.6, 0.14, 0.6]} />
-        <meshStandardMaterial color="#f4f9ff" flatShading />
+        <meshStandardMaterial color="#f4f9ff" />
       </mesh>
       {Array.from({ length: PUFFS }, (_, i) => (
         <mesh
@@ -85,21 +85,21 @@ export function Cabin({ onActivate }: { onActivate: () => void }) {
             puffs.current[i] = el;
           }}
         >
-          <sphereGeometry args={[1, 8, 6]} />
+          <sphereGeometry args={[1, 22, 16]} />
           <meshBasicMaterial color="#e9eef7" transparent opacity={0.5} depthWrite={false} fog={false} />
         </mesh>
       ))}
       {/* door + wreath */}
       <mesh position={[0.7, 0.65, 1.32]}>
         <boxGeometry args={[0.75, 1.3, 0.08]} />
-        <meshStandardMaterial color="#4b2e17" flatShading />
+        <meshStandardMaterial color="#4b2e17" />
       </mesh>
       <mesh position={[0.7, 1.05, 1.39]}>
         <torusGeometry args={[0.2, 0.06, 6, 14]} />
-        <meshStandardMaterial color="#1f7a4d" flatShading />
+        <meshStandardMaterial color="#1f7a4d" />
       </mesh>
       <mesh position={[0.7, 0.85, 1.4]}>
-        <sphereGeometry args={[0.07, 6, 6]} />
+        <sphereGeometry args={[0.07, 22, 16]} />
         <meshStandardMaterial color="#d62828" />
       </mesh>
       {/* glowing windows */}
@@ -109,7 +109,7 @@ export function Cabin({ onActivate }: { onActivate: () => void }) {
             <>
               <mesh position={[0, 0, -0.01]}>
                 <boxGeometry args={[0.95, 0.85, 0.05]} />
-                <meshStandardMaterial color="#f4f9ff" flatShading />
+                <meshStandardMaterial color="#f4f9ff" />
               </mesh>
               <mesh>
                 <planeGeometry args={[0.8, 0.7]} />
@@ -135,7 +135,7 @@ export function Cabin({ onActivate }: { onActivate: () => void }) {
       {/* eave fairy lights */}
       {Array.from({ length: 11 }, (_, i) => (
         <mesh key={i} position={[-1.8 + i * 0.36, 2.02, 1.52]}>
-          <sphereGeometry args={[0.05, 6, 6]} />
+          <sphereGeometry args={[0.05, 22, 16]} />
           <meshBasicMaterial
             color={new THREE.Color(["#ff4d4d", "#ffd84d", "#4dd2ff", "#7dff6b", "#ff7ee0"][i % 5]).multiplyScalar(3)}
             toneMapped={false}
@@ -158,7 +158,7 @@ export function Pond() {
       </mesh>
       <mesh position={[0, 0.1, 0]} scale={[1, 0.4, 1]}>
         <torusGeometry args={[2.65, 0.3, 8, 28]} />
-        <meshStandardMaterial color="#f4f9ff" flatShading roughness={1} />
+        <meshStandardMaterial color="#f4f9ff" roughness={1} />
       </mesh>
       <Sparkles count={26} scale={[4.5, 0.6, 4.5]} position={[0, 0.3, 0]} size={4} speed={0.3} color="#bfe8ff" />
     </group>
@@ -177,7 +177,7 @@ export function CandyCanes() {
       {CANES.map(([x, z, r], i) => (
         <group key={i} position={[x, 0, z]} rotation={[0, r, 0]} scale={0.85}>
           <mesh position={[0, 0.65, 0]}>
-            <cylinderGeometry args={[0.07, 0.07, 1.3, 10]} />
+            <cylinderGeometry args={[0.07, 0.07, 1.3, 20]} />
             <meshStandardMaterial map={tex} />
           </mesh>
           <mesh position={[0.2, 1.3, 0]}>
@@ -258,7 +258,7 @@ export function StringLights() {
         <Line key={i} points={c} color="#1c1f2b" lineWidth={1.2} />
       ))}
       <instancedMesh ref={mesh} args={[undefined, undefined, points.length]}>
-        <sphereGeometry args={[0.075, 8, 6]} />
+        <sphereGeometry args={[0.075, 22, 16]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
     </group>
@@ -284,18 +284,18 @@ export function MiniTrees() {
       {MINIS.map(([x, z, s], k) => (
         <group key={k} position={[x, 0, z]} scale={s}>
           <mesh position={[0, 0.25, 0]}>
-            <cylinderGeometry args={[0.1, 0.13, 0.5, 6]} />
-            <meshStandardMaterial color="#5a3a1e" flatShading />
+            <cylinderGeometry args={[0.1, 0.13, 0.5, 20]} />
+            <meshStandardMaterial color="#5a3a1e" />
           </mesh>
           {[0, 1, 2].map((i) => (
             <mesh key={i} position={[0, 0.8 + i * 0.5, 0]} castShadow>
-              <coneGeometry args={[0.85 - i * 0.22, 0.95, 8]} />
-              <meshStandardMaterial color="#1f7a4d" flatShading />
+              <coneGeometry args={[0.85 - i * 0.22, 0.95, 20]} />
+              <meshStandardMaterial color="#1f7a4d" />
             </mesh>
           ))}
           {bulbs.map(([bx, by, bz, c], i) => (
             <mesh key={i} position={[bx, by + 0.2, bz]}>
-              <sphereGeometry args={[0.045, 6, 6]} />
+              <sphereGeometry args={[0.045, 22, 16]} />
               <meshBasicMaterial color={new THREE.Color(c).multiplyScalar(3)} toneMapped={false} />
             </mesh>
           ))}

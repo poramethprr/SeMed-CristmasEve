@@ -123,3 +123,56 @@ export function makeStockingShape(): THREE.Shape {
   s.closePath();
   return s;
 }
+
+/** soft sparkling snow surface */
+export function makeSnowTexture(): THREE.CanvasTexture {
+  return canvasTex(256, (ctx) => {
+    const r = rng(77);
+    ctx.fillStyle = "#e9f0fb";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      const x = r() * 256;
+      const y = r() * 256;
+      const rad = 3 + r() * 14;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      const dark = r() > 0.5;
+      g.addColorStop(0, dark ? "rgba(150,175,215,0.16)" : "rgba(255,255,255,0.22)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${0.5 + r() * 0.5})`;
+      ctx.fillRect(r() * 256, r() * 256, 1.4, 1.4);
+    }
+  });
+}
+
+/** rolling snowfield: flat around the action, gentle drifts outward, rim sinks away */
+export function makeTerrainGeometry(radius = 17, seg = 110): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(radius * 2.2, radius * 2.2, seg, seg);
+  g.rotateX(-Math.PI / 2);
+  const pos = g.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  const low = new THREE.Color(0.7, 0.78, 0.92);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const d = Math.hypot(x, z);
+    const n =
+      Math.sin(x * 0.42 + 1.3) * Math.cos(z * 0.37) * 0.5 +
+      Math.sin(x * 0.17 - z * 0.23 + 2) * 0.7 +
+      Math.sin(x * 0.9) * Math.sin(z * 0.8) * 0.12;
+    let h = n * 0.5 * smooth(6.5, 12, d);
+    h -= smooth(radius - 1.5, radius + 1.5, d) * 1.2;
+    pos.setY(i, h);
+    c.setRGB(0.9, 0.94, 1).lerp(low, Math.min(1, Math.max(0, 0.5 - h * 0.7)) * 0.5);
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}

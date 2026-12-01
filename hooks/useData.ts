@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import type { DbDeco, DbTree, DbUser } from "@/lib/types";
 
@@ -120,6 +120,7 @@ export function useTreeData(
   const [decos, setDecos] = useState<DbDeco[]>([]);
   const cb = useRef(onRemoteDeco);
   const lockRef = useRef<Record<string, number>>({});
+  const inst = useId();
   useEffect(() => {
     cb.current = onRemoteDeco;
   });
@@ -142,7 +143,7 @@ export function useTreeData(
         if (alive && data) setDecos(data as DbDeco[]);
       });
     const ch = sb
-      .channel(`tree-${treeId}`)
+      .channel(`tree-${treeId}-${inst}`)
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "trees", filter: `id=eq.${treeId}` },
@@ -179,7 +180,7 @@ export function useTreeData(
       alive = false;
       sb.removeChannel(ch);
     };
-  }, [treeId]);
+  }, [treeId, inst]);
 
   const upsertDeco = useCallback((row: DbDeco) => {
     setDecos((d) => {
@@ -206,6 +207,42 @@ export function useTreeData(
     removeDeco,
     lock,
   };
+}
+
+/** Newest wishes as stocking colours for the 3D mantel — grows live as people write. */
+export function useWishStockings(limit = 8) {
+  const [list, setList] = useState<{ id: string; color: string }[]>([]);
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb) return;
+    let alive = true;
+    const colorOf = (raw: string | null) => (raw ?? "").split("|")[0] || "#d62828";
+    sb.from("wishes")
+      .select("id,stocking_color")
+      .order("created_at", { ascending: false })
+      .limit(limit)
+      .then(({ data }) => {
+        if (!alive || !data) return;
+        const rows = data as { id: string; stocking_color: string | null }[];
+        setList(rows.reverse().map((r) => ({ id: r.id, color: colorOf(r.stocking_color) })));
+      });
+    const ch = sb
+      .channel("mantel-wishes")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "wishes" }, (p) => {
+        const r = p.new as { id: string; stocking_color: string | null };
+        setList((l) => (l.some((x) => x.id === r.id) ? l : [...l, { id: r.id, color: colorOf(r.stocking_color) }].slice(-limit)));
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "wishes" }, (p) => {
+        const id = (p.old as { id: string }).id;
+        setList((l) => l.filter((x) => x.id !== id));
+      })
+      .subscribe();
+    return () => {
+      alive = false;
+      sb.removeChannel(ch);
+    };
+  }, [limit]);
+  return list;
 }
 
 /** Cheers this device already sent (one per item per device). */
